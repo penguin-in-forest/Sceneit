@@ -1,10 +1,11 @@
 import unittest
 
 from sceneit_fc.checks import check_cuts, check_subs, close_gaps, parse_length, roles, transitions
-from sceneit_fc.presets import load, names
+from sceneit_fc.presets import format_options, load, names
 
 KO = load("roblox_ko")["checks"]
 EN = load("roblox_en")["checks"]
+RHYTHM = {"length": True, "rhythm": {"min_transitions": 1}}
 
 
 def cut(src, t0, t1):
@@ -39,26 +40,26 @@ class Transitions(unittest.TestCase):
 
 class Rhythm(unittest.TestCase):
     def test_one_take_fails(self):
-        problems, m = check_cuts([cut(0, 0, 25)], {}, "20~30", KO)
+        problems, m = check_cuts([cut(0, 0, 25)], {}, "20~30", RHYTHM)
         self.assertEqual(m["transitions"], 0)
         self.assertTrue(any("원테이크" in p for p in problems))
         self.assertTrue(any("25.0초 동안" in p for p in problems))
 
     def test_every_12s_passes(self):
-        problems, m = check_cuts([cut(0, 0, 12), cut(0, 40, 52)], {}, "20~30", KO)
+        problems, m = check_cuts([cut(0, 0, 12), cut(0, 40, 52)], {}, "20~30", RHYTHM)
         self.assertEqual(problems, [])
         self.assertEqual(m["transitions"], 1)
 
     def test_too_fast_fails(self):
         cuts = [cut(0, i * 10, i * 10 + 2) for i in range(12)]  # 2초 컷 12개
-        problems, m = check_cuts(cuts, {}, "20~30", KO)
+        problems, m = check_cuts(cuts, {}, "20~30", RHYTHM)
         self.assertTrue(any("10초에 3번 이하" in p for p in problems))
 
     def test_length(self):
         problems, _ = check_cuts([cut(0, 0, 12), cut(0, 40, 52), cut(0, 80, 92)], {}, "20~30", KO)
         self.assertTrue(any("36.0초" in p for p in problems))
         problems, _ = check_cuts([cut(0, 0, 50)], {}, "45~60", EN)
-        self.assertEqual(problems, [])  # 영어는 리듬 검사가 없다
+        self.assertEqual(problems, [])
 
 
 class Subs(unittest.TestCase):
@@ -96,7 +97,11 @@ class Presets(unittest.TestCase):
         self.assertIn("roblox_ko", names())
         self.assertIn("roblox_en", names())
         ko = load("roblox_ko")
-        self.assertEqual((ko["length"], ko["cut"], ko["frame"]), ("20~30", "rhythm", "black"))
+        en = load("roblox_en")
+        self.assertEqual((ko["length"], ko["cut"]), (en["length"], en["cut"]))
+        self.assertEqual(ko["frame"], "black")
+        self.assertEqual(list(format_options("roblox_ko")), ["intro", "moment", "cards", "note", "story"])
+        self.assertEqual(format_options("roblox_ko"), format_options("roblox_en"))
         self.assertTrue(ko["style"].endswith("style.md"))
 
 
