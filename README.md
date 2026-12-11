@@ -6,13 +6,13 @@ Sceneit은 로블록스 플레이 영상과 상황 한 줄을 받아 장면을 �
 
 Apple Silicon Mac(M 시리즈)과 macOS 14 이상이 필요합니다. 배포 앱은 Developer ID로 서명하고 Apple 공증을 받았습니다.
 
-1. [Mac 앱 다운로드 (.zip)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.1/Sceneit-macos-arm64.zip) 후 압축을 풀고 `Sceneit.app`을 두 번 클릭합니다. 기본 브라우저에서 편집기가 열립니다.
+1. [Mac 앱 다운로드 (.zip)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-macos-arm64.zip) 후 압축을 풀고 `Sceneit.app`을 두 번 클릭합니다. 기본 브라우저에서 편집기가 열립니다.
 2. **로그인 없이 샘플 편집해 보기**를 누릅니다. 타임라인에서 컷이나 자막을 바꾸면 **편집 저장**을 누르세요.
 3. **좋아요, 영상 뽑기**를 누르고 렌더링이 끝나면 **MP4 받기**를 누릅니다.
 
-[![왁뿌에서 젤리를 밟는 장면에 ‘귀여움’ 스타일 한글 자막을 적용한 예시](docs/demo/wakppu.jpg)](docs/demo/wakppu.mp4?raw=true)
+[![같은 로블록스 원본을 한 장면 형식으로 편집한 한국어·영어 결과](docs/demo/chihuahua-moment.jpg)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-Chihuahua-KO-EN.mp4)
 
-[왁뿌 플레이로 만든 쇼츠 보기 · 22초, 소리 있음](docs/demo/wakppu.mp4?raw=true)
+[치와와 ‘한 장면’ 한·영 자동 편집 비교 보기 · 7초, 소리 있음](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-Chihuahua-KO-EN.mp4)
 
 [성능 측정 결과와 재현 방법](docs/benchmark.md) · [오류 보고와 기여 방법](CONTRIBUTING.md)
 
@@ -33,9 +33,9 @@ Apple Silicon Mac(M 시리즈)과 macOS 14 이상이 필요합니다. 배포 앱
 ### 새 프로젝트에서 쇼츠 만들기
 
 1. **새 프로젝트**에서 원본 영상을 추가하고 상황을 한 줄 적습니다. 예를 들어 “왁뿌에서 젤리, 뽁뽁이, 자판을 차례로 밟아 봤어.”
-2. 한국어 쇼츠는 `roblox_ko`, 영어 쇼츠는 `roblox_en` 프리셋을 선택합니다. 자막 스타일을 고르거나 자동 선택으로 두고 **시작**을 누릅니다.
-3. 컷 미리보기를 보고 **좋아요, 자막 넣기**를 누릅니다. 편집기에서 컷과 자막을 직접 고치면 **편집 저장**을 누르세요. 채팅으로 “마지막 자막을 짧게 해줘”처럼 수정을 요청할 수도 있습니다.
-4. **좋아요, 영상 뽑기**를 누르고 완성된 MP4를 내려받습니다. 미리보기에는 가벼운 영상 사본을 쓰고, 최종 출력에는 원본을 사용합니다.
+2. **편집 옵션**에서 한국어는 `roblox_ko`, 영어는 `roblox_en`을 선택합니다. 두 프리셋의 기본 편집 형식은 **자동**입니다. 게임 소개, 한 장면, 단계·비교·목록, 제작자 메시지, 1인칭 이야기 중 직접 고를 수도 있습니다.
+3. **시작**을 누르고 컷을 확인한 뒤 **좋아요, 자막 넣기**를 누릅니다. 미리보기에서 **자막 위치**를 누르고 글씨를 끌어 옮길 수 있습니다. 타임라인에서 컷이나 자막을 고쳤다면 **편집 저장**을 누릅니다.
+4. **좋아요, 영상 뽑기**를 누르고 완성된 MP4를 내려받습니다. 저장에 실패하면 **렌더링 다시 시도**로 기존 컷과 자막을 사용해 다시 저장합니다.
 
 자막 단계의 **따라가는 반응 자막**에서 캐릭터 등 따라갈 위치와 문구를 선택할 수 있습니다. 작업은 Mac의 `~/Library/Application Support/Sceneit/work`에 보관됩니다.
 
