@@ -10,7 +10,8 @@ from sceneit_fc import connections
 class ConnectionsTest(unittest.TestCase):
     def test_api_key_is_never_echoed(self):
         with patch.object(connections.ai, "set_api_key") as save, patch.object(connections.ai, "has_api_key", return_value=True):
-            self.assertEqual(connections.set_key({"key": "test-only"}), {"ready": True, "installed": True, "vendor": "openai"})
+            self.assertEqual(connections.set_key({"vendor": "openai", "key": "test-only"}),
+                             {"ready": True, "installed": True, "vendor": "openai"})
             save.assert_called_once_with("test-only", "openai")
             self.assertEqual(connections.set_key({"vendor": "anthropic", "key": "test-only-other"}),
                              {"ready": True, "installed": True, "vendor": "anthropic"})
@@ -19,6 +20,20 @@ class ConnectionsTest(unittest.TestCase):
                 with self.assertRaises(HTTPException):
                     connections.set_key(body)
             self.assertEqual(save.call_count, 2)
+
+    def test_key_prefix_detects_vendor_and_rejects_implicit_or_conflicting_routes(self):
+        examples = (("sk-proj-example", "openai"), ("sk-svcacct-example", "openai"),
+                    ("sk-ant-api03-example", "anthropic"), ("sk-or-v1-example", "openrouter"))
+        with patch.object(connections.ai, "set_api_key") as save, patch.object(connections.ai, "has_api_key", return_value=True):
+            for key, vendor in examples:
+                with self.subTest(vendor=vendor):
+                    self.assertEqual(connections.set_key({"key": key})["vendor"], vendor)
+                    save.assert_called_with(key, vendor)
+                    with self.assertRaises(HTTPException):
+                        connections.set_key({"vendor": "deepseek", "key": key})
+            with self.assertRaises(HTTPException):
+                connections.set_key({"key": "sk-ambiguous"})
+            self.assertEqual(save.call_count, len(examples))
 
     def test_gpt_connection_requires_chatgpt_login(self):
         with patch.object(connections.ai, "cli_path", return_value="/test/codex"), patch.object(connections.subprocess, "run") as call:
@@ -32,7 +47,7 @@ class SelectionTest(unittest.TestCase):
     def test_provider_defaults_and_unsupported_effort(self):
         self.assertEqual(connections.model_value(connections.selection({"provider":"claude"})), "")
         self.assertEqual(connections.model_value(connections.selection({"provider":"codex"})), "codex:")
-        self.assertEqual(connections.model_value(connections.selection({"provider":"api"})), "openai:gpt-4.1-mini")
+        self.assertEqual(connections.model_value(connections.selection({"provider":"api"})), "openai:gpt-6-luna")
         self.assertEqual(connections.selection({"provider":"codex","model":"gpt-6.2-sol","effort":"high"})["effort"], "high")
         for body in ({"provider":"api","effort":"high"}, {"provider":"claude","model":"imaginary"}, {"provider":""}):
             with self.assertRaises(HTTPException):
@@ -161,7 +176,7 @@ class ApiVendorTest(unittest.TestCase):
             cfg = {"name": "existing", "model": "openai:gpt-4.1-mini", "effort": "", "stage": "subs",
                    "session": {"plan": "old"}, "cost": {}, "videos": []}
             run.save(cfg)
-            result = app.change_connection("existing", {"provider": "api", "vendor": "moonshot", "model": "kimi-k3.1-pro"})
+            result = app.change_connection("existing", {"provider": "api", "vendor": "moonshot"})
             self.assertEqual((result["provider"], result["vendor"], result["model"]), ("api", "moonshot", "kimi-k3.1-pro"))
             self.assertEqual(run.load("existing")["session"], {})
 
