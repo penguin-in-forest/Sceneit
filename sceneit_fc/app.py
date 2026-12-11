@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import connections, demo, fc, follow, looks, presets, preview as preview_cache, run, timeline
+from . import caption_positions, connections, demo, fc, follow, looks, presets, preview as preview_cache, run, timeline
 
 WEB = run.PKG / "web"
 FC_WEB = run.ROOT / "bin" / "filmcraft-web"  # FilmCraft 웹 빌드(왼쪽 편집 화면). scripts/get_filmcraft.py 가 받는다
@@ -100,7 +100,10 @@ def start(name, fn, *args):
             fn(name, *args)
         except Exception as e:
             traceback.print_exc()
-            post(name, "error", f"오류가 났어요: {e}")
+            if fn is job_render:
+                post(name, "error", f"MP4 저장에 실패했어요. 저장된 컷과 자막으로 다시 시도할 수 있어요. ({e})", kind="render_failed")
+            else:
+                post(name, "error", f"오류가 났어요: {e}")
         finally:
             JOBS.pop(name, None)
 
@@ -243,6 +246,60 @@ def add_follow(name: str, body: FollowRequest):
     return state(name)
 
 
+class CaptionPosition(BaseModel):
+    version: str = Field(pattern=r"^[0-9a-f]+-[0-9a-f]+$")
+    seconds: float = Field(ge=0, le=(2**63 - 1) / fc.TICKS)
+    target: str = Field(pattern=r"^(cue|graphic):[0-9]+$")
+    x: float = Field(ge=0, le=1, allow_inf_nan=False)
+    y: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
+def caption_project(name):
+    cfg = cfg_of(name)
+    if name in JOBS or cfg.get("stage") not in ("subs", "done"):
+        raise HTTPException(409, "자막 작업이 끝난 뒤 다시 시도해 주세요.")
+    return cfg, run.project_file(cfg)
+
+
+@app.get("/api/projects/{name}/caption-frame")
+def caption_frame(name: str, seconds: float = Query(ge=0, le=(2**63 - 1) / fc.TICKS)):
+    cfg, project = caption_project(name)
+    version = preview_cache.revision(cfg)
+    if not version:
+        raise HTTPException(404, "편집 프로젝트가 없어요.")
+    doc = json.loads(project.read_text(encoding="utf-8"))
+    try:
+        with tempfile.TemporaryDirectory(dir=project.parent) as folder:
+            result = caption_positions.frame(doc, seconds, Path(folder))
+    except RuntimeError as e:
+        raise HTTPException(400, "이 장면의 미리보기를 만들지 못했어요. 다른 장면에서 다시 시도해 주세요.") from e
+    if name in JOBS or preview_cache.revision(cfg) != version:
+        raise HTTPException(409, "편집 내용이 바뀌었어요. 미리보기를 다시 열어 주세요.")
+    return {**result, "version": version}
+
+
+@app.post("/api/projects/{name}/caption-position")
+def save_caption_position(name: str, body: CaptionPosition):
+    cfg, project = caption_project(name)
+    if preview_cache.revision(cfg) != body.version:
+        raise HTTPException(409, "편집 내용이 바뀌었어요. 미리보기를 다시 열어 주세요.")
+    doc = json.loads(project.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory(dir=project.parent) as folder:
+        draft = Path(folder) / project.name
+        try:
+            caption_positions.move(doc, draft, body.seconds, body.target, body.x, body.y)
+        except (ValueError, RuntimeError) as e:
+            raise HTTPException(400, str(e)) from e
+        with LOCK:
+            cfg, _ = caption_project(name)
+            if preview_cache.revision(cfg) != body.version:
+                raise HTTPException(409, "편집 내용이 바뀌었어요. 미리보기를 다시 열어 주세요.")
+            draft.replace(project)
+            cfg.update(stage="subs", manual=True, rev=cfg.get("rev", 0) + 1)
+            run.save(cfg)
+    return state(name)
+
+
 def state(name):
     cfg = cfg_of(name)
     job = JOBS.get(name)
@@ -290,7 +347,8 @@ def preset_list():
     items = [{"name": "", "label": "기본", "cut": "minimal", "length": "15~30"}]
     for n in presets.names():
         p = presets.load(n)
-        items.append({"name": n, "label": p.get("about", n), "cut": p.get("cut"), "length": p.get("length"), "frame": p.get("frame")})
+        items.append({"name": n, "label": p.get("about", n), "cut": p.get("cut"), "length": p.get("length"),
+                      "frame": p.get("frame"), "formats": presets.EN_FORMATS if n == "roblox_en" else {}})
     looks_list = [
         {"name": "auto", "label": "자동 (AI가 고름)", "description": "컷을 고를 때 영상 분위기에 맞는 스타일을 선택해요."},
         {"name": "basic", "label": "기본", "description": "모든 자막에 나눔고딕 Bold를 사용해요."},
@@ -333,6 +391,11 @@ def create(body: dict):
     if not situation:
         raise HTTPException(400, "상황을 한 줄 적어 주세요")
     preset = body.get("preset") if body.get("preset") in presets.names() else None
+    editing_format = body.get("editing_format", "auto")
+    if editing_format != "auto" and (
+        preset != "roblox_en" or not isinstance(editing_format, str) or editing_format not in presets.EN_FORMATS
+    ):
+        raise HTTPException(400, "편집 형식은 영어 로블록스 프리셋에서 골라 주세요.")
     if "provider" in body:
         chosen = connections.selection(body)
         model = connections.model_value(chosen)
@@ -350,6 +413,7 @@ def create(body: dict):
         video=[str(f) for f in files],
         situation=situation,
         preset=preset,
+        editing_format=editing_format,
         style=None,
         rules=None,
         cut=body.get("cut") if body.get("cut") in run.CUT_RULES else None,

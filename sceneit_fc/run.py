@@ -2,6 +2,7 @@ import argparse
 import json
 import shutil
 import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 from . import ai, fc, looks, presets, timeline
@@ -62,6 +63,12 @@ def copy_texts(cfg, dest):
 
 def cmd_new(a):
     pre = presets.load(getattr(a, "preset", None))  # 직접 준 옵션 > 프리셋 > 기본값
+    editing_format = getattr(a, "editing_format", "auto")
+    selected = None
+    if editing_format != "auto":
+        if pre.get("name") != "roblox_en" or editing_format not in presets.EN_FORMATS:
+            raise ValueError("편집 형식은 영어 로블록스 프리셋에서 골라 주세요.")
+        selected = presets.EN_FORMATS[editing_format]
     videos = [str(Path(v).resolve()) for v in a.video]
     info = fc.probe(videos[0])
     layout = a.layout
@@ -77,7 +84,7 @@ def cmd_new(a):
         "cut": cut,
         "layout": layout,
         "frame": pre.get("frame", "blur") if layout == "fit" else "blur",
-        "length": a.length or pre.get("length", "15~30"),
+        "length": a.length or (selected or {}).get("length") or pre.get("length", "15~30"),
         "model": a.model,
         "effort": getattr(a, "effort", None) or "",
         "preset": pre.get("name"),
@@ -87,6 +94,8 @@ def cmd_new(a):
         "pop": pre.get("pop"),  # 있으면 본문 자막을 등장 효과가 있는 단어 카드로 올린다(timeline.set_cards)
         "cost": {},
     }
+    if selected:
+        cfg["editing_format"] = editing_format
     look = getattr(a, "look", None) or "auto"  # auto: Claude가 컷을 고를 때 고름 / basic: 나눔고딕 / 그 밖: looks.json 이름
     cfg["look_auto"] = look == "auto"
     cfg["look"] = look if look in looks.names() else None
@@ -120,6 +129,9 @@ def project_subs(cfg):
     """편집 프로젝트의 자막 트랙(사용자가 FilmCraft에서 직접 고쳤을 수 있다)을 subs 형식으로."""
     d = json.loads(fc.call(["exec", "captions.list"], project=project_file(cfg)))
     caps = [c for t in d.get("tracks", []) for c in t.get("captions", [])]
+    project = json.loads(project_file(cfg).read_text(encoding="utf-8"))
+    for clip, params in timeline.positioned_captions(timeline.active_sequence(project)):
+        caps.append({"start": clip["start"], "end": clip["start"] + clip["duration"], "text": params["text"]["value"]["Text"]})
     return [{"t0": round(c["start"] / fc.TICKS, 2), "t1": round(c["end"] / fc.TICKS, 2), "text": c["text"]} for c in sorted(caps, key=lambda c: c["start"])]
 
 
@@ -150,6 +162,9 @@ def cmd_plan(cfg, feedback=None):
         prompt = fill("plan.txt", situation=cfg["situation"], sheets=describe(idx), length=cfg["length"], cut_rule=CUT_RULES[cfg["cut"]], look_rule=look_rule)
         if feedback:
             prompt += "\n\n" + revise(feedback, now(cfg, "plan.json"))
+    selected = cfg.get("editing_format")
+    if selected:
+        prompt += f'\n\n[사용자가 선택한 편집 형식] {selected} ({presets.EN_FORMATS[selected]["label"]}). 이 형식의 규칙을 적용하고 JSON의 "format"을 "{selected}"로 고정하세요.'
     (d / ("prompt_revise.txt" if feedback else "prompt.txt")).write_text(prompt, encoding="utf-8")
     kwargs = {"resume": sess}
     if cfg.get("effort"):
@@ -160,6 +175,8 @@ def cmd_plan(cfg, feedback=None):
     if not plan["cuts"]:
         raise RuntimeError("AI가 쓸 구간을 고르지 못했습니다")
     plan, meta = presets.after_plan(cfg, plan, meta, prompt, d, durations)
+    if selected and plan.get("format") != selected:
+        raise RuntimeError("AI가 선택한 편집 형식을 지키지 못했어요. 같은 형식으로 다시 요청해 주세요.")
     if cfg.get("look_auto") and plan.get("look") in looks.names():
         cfg["look"] = plan["look"]
     (wdir(cfg) / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -228,6 +245,9 @@ def cmd_subs(cfg, feedback=None):
         prompt = fill("subs.txt", situation=cfg["situation"], duration=f"{cfg['duration']:.1f}", sheets=describe(idx), shape=caption_shape(cfg))
         if feedback:
             prompt += "\n\n" + revise(feedback, subs_now(cfg))
+    selected = cfg.get("editing_format")
+    if selected:
+        prompt += f'\n\n[사용자가 선택한 편집 형식] {selected}의 자막 규칙을 적용하고 JSON의 "format"을 "{selected}"로 고정하세요.'
     (d / ("prompt_revise.txt" if feedback else "prompt.txt")).write_text(prompt, encoding="utf-8")
     kwargs = {"resume": sess}
     if cfg.get("effort"):
@@ -235,6 +255,8 @@ def cmd_subs(cfg, feedback=None):
     subs, meta = ai.ask(prompt, d, cfg["model"], **kwargs)
     if not isinstance(subs.get("subs"), list):
         raise RuntimeError("AI 응답에 subs 목록이 없습니다")
+    if selected and subs.get("format") != selected:
+        raise RuntimeError("AI가 선택한 편집 형식의 자막을 만들지 못했어요. 같은 형식으로 다시 요청해 주세요.")
     end = cfg["duration"]
     subs["subs"] = [s for s in subs["subs"] if float(s["t0"]) < end and str(s.get("text", "")).strip()]
     for s in subs["subs"]:
@@ -324,7 +346,10 @@ def cmd_preview(cfg):
 
 def cmd_render(cfg):
     out = wdir(cfg) / "final.mp4"
-    fc.export_video(project_file(cfg), out)
+    with TemporaryDirectory(prefix=".render-", dir=out.parent) as folder:
+        draft = Path(folder) / out.name
+        fc.export_video(project_file(cfg), draft)
+        draft.replace(out)
     print(f"완성: {out}")
 
 
@@ -341,6 +366,7 @@ def main():
         p.add_argument("--video", action="append", required=True)
         p.add_argument("--situation", required=True)
         p.add_argument("--preset", choices=presets.names(), help="말투·규칙·기본값 묶음 (예: roblox_ko, roblox_en)")
+        p.add_argument("--editing-format", choices=["auto", *presets.EN_FORMATS], default="auto", help="영어 로블록스 프리셋의 편집 형식")
         p.add_argument("--style")
         p.add_argument("--rules")
         p.add_argument("--cut", choices=list(CUT_RULES), help="기본 minimal (프리셋이 있으면 프리셋 값)")
@@ -358,6 +384,8 @@ def main():
     if a.cmd in ("new", "all"):
         if a.effort and not a.model.startswith("codex:"):
             ap.error("--effort는 codex: 모델에서만 사용할 수 있어요")
+        if a.editing_format != "auto" and a.preset != "roblox_en":
+            ap.error("--editing-format은 roblox_en 프리셋에서 사용할 수 있어요")
         cfg = cmd_new(a)
         if a.cmd == "all":
             for step in STEPS:

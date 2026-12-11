@@ -33,6 +33,13 @@ select { max-width: 220px; }
 .view iframe.fc { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #1b1b1b; }
 .pill.low { top: auto; bottom: 14px; }
 .view video.prev { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
+.caption-editor { position: absolute; inset: 0; background: #000; display: grid; place-items: center; container-type: size; }
+.caption-canvas { position: relative; width: min(100cqw, calc(100cqh * var(--ratio))); aspect-ratio: var(--ratio); }
+.caption-canvas > img { display: block; width: 100%; height: 100%; }
+.caption-grab { position: absolute; border: 0; padding: 0; background: transparent; cursor: grab; touch-action: none; }
+.caption-grab:hover, .caption-grab:focus-visible, .caption-grab.dragging { outline: 2px solid var(--accent); outline-offset: 2px; }
+.caption-grab.dragging { cursor: grabbing; z-index: 2; }
+.caption-grab img { display: block; width: 100%; height: 100%; pointer-events: none; }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--dim); padding: 24px; }
 .empty b { display: block; color: var(--text); font-size: 17px; font-weight: 600; margin-bottom: 6px; }
 .empty code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; }
@@ -147,6 +154,7 @@ button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px
     <div class="bar editbar" id="editbar" hidden>
       <strong id="viewTitle">미리보기</strong>
       <span class="spacer"></span>
+      <button class="btn" id="captionPosition" type="button" aria-pressed="false" hidden>자막 위치</button>
       <button class="btn" id="toggleEditor" type="button" aria-pressed="false">타임라인 편집</button>
       <button class="btn" id="proxyfc" type="button" hidden>재생 최적화</button>
       <button class="btn" id="savefc" type="button" hidden>편집 저장</button>
@@ -154,6 +162,10 @@ button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px
     <div class="view">
       <iframe class="fc" id="fc" title="FilmCraft 편집 화면" hidden></iframe>
       <video class="prev" id="prev" controls playsinline preload="metadata" hidden></video>
+      <div id="captionEditor" class="caption-editor" aria-label="자막 위치 편집" hidden>
+        <div id="captionCanvas" class="caption-canvas"></div>
+        <div id="captionHelp" class="pill low" role="status">자막을 드래그하세요. 키보드는 방향키로 이동하고 Enter로 저장해요.</div>
+      </div>
       <div class="pill low" id="fcpill" hidden><span id="fcpilltext"></span></div>
       <div class="empty" id="empty"></div>
       <div class="pill" id="pill" hidden><div class="spin"></div><span id="pilltext"></span></div>
@@ -184,6 +196,9 @@ button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px
         </label>
         <p id="lookHint" class="look-hint" aria-live="polite"></p>
       </div>
+      <label id="formatOption" hidden>편집 형식
+        <select id="fformat" disabled><option value="auto">자동 (AI가 고름)</option></select>
+      </label>
       <div class="two">
         <label>컷 방식
           <select id="fcut"><option value="minimal">원본 흐름 유지</option><option value="paced">짧은 컷으로 재구성</option></select>
@@ -280,6 +295,12 @@ async function loadList() {
 let detailed = false;
 let sourceURL = "";
 function showForm() {
+  closeCaptionEditor();
+  captionSeek = null;
+  if (cur && !$("fformat").disabled) {
+    $("fformat").value = "auto";
+    $("fformat").onchange();
+  }
   detailed = false; $("editbar").hidden = true;
   cur = null; st = null; shownRev = -1;
   clearTimeout(timer);
@@ -296,6 +317,8 @@ function showForm() {
 }
 
 function openProject(name) {
+  closeCaptionEditor();
+  captionSeek = null;
   fcReset();
   if (sourceURL) { URL.revokeObjectURL(sourceURL); sourceURL = ""; }
   $("prev").pause(); $("prev").hidden = true;
@@ -378,10 +401,14 @@ function draw() {
   const acts = [];
   if (!st.busy) {
     if (st.stage === "cut" && st.ready.cut) acts.push(["confirm", "좋아요, 자막 넣기 →", true]);
-    if (st.stage === "subs") acts.push(["back", "← 컷 다시", false], ["follow", "따라가는 반응 자막", false], ["confirm", "좋아요, 영상 뽑기 →", true]);
+    if (st.stage === "subs") {
+      const lastResult = st.chat.findLast((m) => ["cut", "subs", "done", "render_failed"].includes(m.kind));
+      const label = lastResult?.kind === "render_failed" ? "렌더링 다시 시도" : "좋아요, 영상 뽑기 →";
+      acts.push(["back", "← 컷 다시", false], ["follow", "따라가는 반응 자막", false], ["confirm", label, true]);
+    }
     if (st.stage === "done") acts.push(["back", "← 컷 다시", false]);
   }
-  const key = acts.map((a) => a[0]).join() + st.stage;
+  const key = JSON.stringify(acts) + st.stage;
   if (key !== actKey) {
     actKey = key;
     $("actions").innerHTML = acts.map(([act, label, main]) =>
@@ -402,6 +429,9 @@ function draw() {
 function view() {
   const available = st.fc_web && st.ready.cut;
   const web = available && detailed;
+  const canMoveCaptions = !web && !st.busy && st.ready.preview && ["subs", "done"].includes(st.stage);
+  if (captionEdit && (!canMoveCaptions || captionEdit.version !== st.preview_version)) closeCaptionEditor();
+  $("captionPosition").hidden = !canMoveCaptions;
   $("editbar").hidden = !st.ready.cut;
   $("toggleEditor").hidden = !available;
   $("toggleEditor").setAttribute("aria-pressed", String(web));
@@ -429,7 +459,7 @@ function view() {
       $("prev").src = url;
       shownRev = url;
     }
-    $("prev").hidden = false;
+    $("prev").hidden = !$("captionEditor").hidden;
     $("empty").hidden = true;
     return;
   }
@@ -459,10 +489,149 @@ function fcReset() {
 
 $("toggleEditor").onclick = () => {
   if (!st || unsaved()) return;
+  closeCaptionEditor();
   detailed = !detailed;
   if (!detailed) fcReset();
   else $("prev").pause();
   view();
+};
+
+let captionEdit = null, captionSeek = null;
+const captionHelp = "자막을 드래그하세요. 키보드는 방향키로 이동하고 Enter로 저장해요.";
+
+function closeCaptionEditor() {
+  captionEdit = null;
+  $("captionEditor").hidden = true;
+  $("captionCanvas").replaceChildren();
+  $("captionPosition").textContent = "자막 위치";
+  $("captionPosition").setAttribute("aria-pressed", "false");
+}
+
+$("prev").addEventListener("loadedmetadata", () => {
+  if (captionSeek === null) return;
+  $("prev").currentTime = Math.min(captionSeek, $("prev").duration);
+  captionSeek = null;
+});
+
+async function saveCaptionPosition(edit, target, x, y) {
+  if (edit.saving || edit !== captionEdit) return;
+  edit.saving = true;
+  $("captionHelp").textContent = "자막 위치 저장 중…";
+  try {
+    const result = await api(`/api/projects/${enc(edit.name)}/caption-position`, {
+      method: "POST", body: JSON.stringify({version: edit.version, seconds: edit.seconds, target, x, y}),
+    });
+    if (edit.name !== cur) return;
+    captionSeek = edit.seconds;
+    closeCaptionEditor();
+    st = result;
+    draw();
+    refresh();
+    $("captionPosition").focus();
+  } catch (e) {
+    if (edit !== captionEdit) return;
+    edit.saving = false;
+    $("captionHelp").textContent = e.message;
+  }
+}
+
+function addCaptionHandle(canvas, caption, edit) {
+  const box = document.createElement("button");
+  box.type = "button";
+  box.className = "caption-grab";
+  box.setAttribute("aria-label", `자막 이동: ${caption.text}`);
+  const img = new Image();
+  img.src = caption.image;
+  img.alt = "";
+  img.draggable = false;
+  box.append(img);
+  canvas.append(box);
+  const {width, height} = caption;
+  let x = caption.x, y = caption.y, drag;
+  box.style.width = `${width * 100}%`;
+  box.style.height = `${height * 100}%`;
+  function place(left, top) {
+    x = Math.max(0, Math.min(1 - width, left));
+    y = Math.max(0, Math.min(1 - height, top));
+    box.style.left = `${x * 100}%`;
+    box.style.top = `${y * 100}%`;
+  }
+  function save() {
+    if (x !== caption.x || y !== caption.y) {
+      saveCaptionPosition(edit, caption.target, x + width / 2, y + height / 2);
+    }
+  }
+  place(x, y);
+  box.onpointerdown = e => {
+    if (edit.saving || drag || e.button !== 0) return;
+    drag = {id: e.pointerId, left: x, top: y, x: e.clientX, y: e.clientY};
+    box.setPointerCapture(e.pointerId);
+    box.classList.add("dragging");
+  };
+  box.onpointermove = e => {
+    if (e.pointerId !== drag?.id) return;
+    const bounds = canvas.getBoundingClientRect();
+    place(drag.left + (e.clientX - drag.x) / bounds.width, drag.top + (e.clientY - drag.y) / bounds.height);
+  };
+  box.onpointerup = e => {
+    if (e.pointerId !== drag?.id) return;
+    drag = null;
+    box.classList.remove("dragging");
+    save();
+  };
+  box.onlostpointercapture = e => {
+    if (e.pointerId !== drag?.id) return;
+    place(drag.left, drag.top);
+    drag = null;
+    box.classList.remove("dragging");
+  };
+  box.onkeydown = e => {
+    if (edit.saving) return;
+    const delta = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+    if (delta || e.key === "Enter") e.preventDefault();
+    if (delta) place(x + delta[0] * .01, y + delta[1] * .01);
+    if (e.key === "Enter") save();
+  };
+}
+
+$("captionPosition").onclick = async () => {
+  if (captionEdit?.saving) return;
+  if (captionEdit) { closeCaptionEditor(); view(); return; }
+  const video = $("prev");
+  if (!video.videoWidth) return flash("미리보기가 열린 뒤 자막 위치를 눌러 주세요.");
+  video.pause();
+  const edit = {name: cur, version: st.preview_version, seconds: Math.min(video.currentTime, Math.max(0, video.duration - .001))};
+  captionEdit = edit;
+  $("captionPosition").textContent = "위치 편집 닫기";
+  $("captionPosition").setAttribute("aria-pressed", "true");
+  try {
+    const frame = await api(`/api/projects/${enc(edit.name)}/caption-frame?seconds=${edit.seconds}`);
+    if (edit !== captionEdit) return;
+    if (frame.version !== edit.version) throw Error("미리보기가 바뀌었어요. 다시 시도해 주세요.");
+    if (!frame.captions.length) throw Error("이 장면에는 옮길 자막이 없어요. 자막이 보이는 곳에서 눌러 주세요.");
+    const canvas = $("captionCanvas");
+    canvas.style.setProperty("--ratio", frame.width / frame.height);
+    const still = new Image();
+    still.alt = "현재 영상 장면";
+    still.src = frame.image;
+    await still.decode();
+    if (edit !== captionEdit) return;
+    canvas.append(still);
+    for (const caption of frame.captions) addCaptionHandle(canvas, caption, edit);
+    $("captionHelp").textContent = captionHelp;
+    $("captionEditor").hidden = false;
+    video.hidden = true;
+  } catch (e) {
+    if (edit !== captionEdit) return;
+    closeCaptionEditor();
+    flash(e.message);
+  }
+};
+$("captionEditor").onkeydown = e => {
+  if (e.key !== "Escape" || captionEdit?.saving) return;
+  closeCaptionEditor();
+  view();
+  $("captionPosition").focus();
 };
 
 function fcEnsure() {
@@ -939,7 +1108,7 @@ $("form").addEventListener("submit", async (e) => {
       body: JSON.stringify({
         name, situation, provider, model, effort, vendor, files: picked.map((f) => f.name),
         preset: $("fpreset").value, cut: $("fcut").value, layout: $("flayout").value, length: $("flen").value.trim(),
-        look: $("flook").value,
+        look: $("flook").value, editing_format: $("fformat").disabled ? "auto" : $("fformat").value,
       }),
     });
     picked = []; $("files").innerHTML = ""; $("fname").value = ""; $("fsit").value = ""; fmsg("");
@@ -957,6 +1126,27 @@ function updateLookHint() {
 }
 $("flook").addEventListener("change", updateLookHint);
 
+let formatDefaultLength = "";
+function presetOptions() {
+  const p = PRESETS.find((x) => x.name === $("fpreset").value);
+  if (!p) return;
+  const formats = Object.entries(p.formats || {});
+  $("formatOption").hidden = $("fformat").disabled = !formats.length;
+  $("fformat").innerHTML = '<option value="auto">자동 (AI가 고름)</option>' +
+    formats.map(([key, format]) => `<option value="${esc(key)}">${esc(format.label)}</option>`).join("");
+  $("flayout").querySelector('[value="fit"]').textContent =
+    p.frame === "black" ? "가운데 + 검은 여백" : "가운데 + 흐린 배경";
+  if (p.cut) $("fcut").value = p.cut;
+  formatDefaultLength = $("flen").value = p.length || "15~30";
+}
+
+$("fformat").onchange = () => {
+  const p = PRESETS.find((x) => x.name === $("fpreset").value);
+  const nextLength = p.formats?.[$("fformat").value]?.length || p.length;
+  if (!$("flen").value.trim() || $("flen").value === formatDefaultLength) $("flen").value = nextLength;
+  formatDefaultLength = nextLength;
+};
+
 async function loadPresets() {
   try {
     const j = await api("/api/presets");
@@ -964,15 +1154,11 @@ async function loadPresets() {
     $("fcut").innerHTML = Object.entries(CUT).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
     $("fpreset").innerHTML = PRESETS.map((p) => `<option value="${esc(p.name)}">${esc(p.name ? p.name + " — " + p.label : p.label)}</option>`).join("");
     $("flook").innerHTML = (j.looks || []).map((l) => `<option value="${esc(l.name)}" data-description="${esc(l.description)}">${esc(l.label)}</option>`).join("");
+    presetOptions();
     updateLookHint();
   } catch (e) { console.error(e); }
 }
-$("fpreset").onchange = () => {
-  const p = PRESETS.find((x) => x.name === $("fpreset").value);
-  if (!p) return;
-  if (p.cut) $("fcut").value = p.cut;
-  if (p.length) $("flen").value = p.length;
-};
+$("fpreset").onchange = presetOptions;
 loadPresets();
 
 $("proj").onchange = () => {

@@ -13,6 +13,13 @@ from .timeline import clamp
 
 DIR = Path(__file__).resolve().parent / "presets"
 MAX_LISTED = 300
+EN_FORMATS = {
+    "intro": {"label": "게임 소개", "length": "14~36"},
+    "moment": {"label": "한 장면", "length": "6~25"},
+    "cards": {"label": "단계·비교·목록", "length": "8~30"},
+    "note": {"label": "제작자 메시지"},
+    "story": {"label": "1인칭 이야기", "length": "60~130"},
+}
 
 
 def names():
@@ -83,6 +90,9 @@ def after_plan(cfg, plan, meta, prompt, d, durations):
         return plan, meta
     scenes = load_scenes(Path(d).parent)
     problems, m = check_cuts(plan["cuts"], scenes, cfg["length"], rules)
+    chosen = cfg.get("editing_format")
+    if chosen and plan.get("format") != chosen:
+        problems.append(f'사용자가 고른 형식을 적용하고 "format"에 "{chosen}"을 넣으세요.')
     retried = False
     if problems:
         print("  검사에 걸림: " + " / ".join(problems))
@@ -90,9 +100,9 @@ def after_plan(cfg, plan, meta, prompt, d, durations):
         retry = retry or {}
         cuts = clamp([c for c in retry.get("cuts", []) if 0 <= int(c.get("src", 0)) < len(durations)], durations)
         retried = True
-        if cuts:
+        if cuts and (not chosen or retry.get("format") == chosen):
             p2, m2 = check_cuts(cuts, scenes, cfg["length"], rules)
-            if len(p2) <= len(problems):
+            if (chosen and plan.get("format") != chosen) or len(p2) <= len(problems):
                 plan, problems, m = {**retry, "cuts": cuts}, p2, m2
     plan["checks"] = {"metrics": m, "problems": problems, "retried": retried}
     line = f"  검사: 길이 {m['total']:.1f}초"
