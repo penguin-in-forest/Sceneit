@@ -6,7 +6,7 @@ Sceneit은 로블록스 플레이 영상과 상황 한 줄을 받아 장면을 �
 
 Apple Silicon Mac(M 시리즈)과 macOS 14 이상이 필요합니다. 배포 앱은 Developer ID로 서명하고 Apple 공증을 받았습니다.
 
-1. [Mac 앱 다운로드 (.zip)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-macos-arm64.zip) 후 압축을 풀고 `Sceneit.app`을 두 번 클릭합니다. 기본 브라우저에서 편집기가 열립니다.
+1. [Mac 앱 다운로드 (.zip)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.3/Sceneit-macos-arm64.zip) 후 압축을 풀고 `Sceneit.app`을 두 번 클릭합니다. 기본 브라우저에서 편집기가 열립니다.
 2. **로그인 없이 샘플 편집해 보기**를 누릅니다. 타임라인에서 컷이나 자막을 바꾸면 **편집 저장**을 누르세요.
 3. **좋아요, 영상 뽑기**를 누르고 렌더링이 끝나면 **MP4 받기**를 누릅니다.
 
