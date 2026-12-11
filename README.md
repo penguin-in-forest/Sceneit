@@ -1,47 +1,51 @@
 # Sceneit
 
-Sceneit은 로블록스 플레이 영상과 상황 한 줄을 받아 장면을 고르고 한국어 또는 영어 자막을 붙이는 오픈소스 편집기입니다. 브라우저에서 컷과 자막을 고친 뒤 1080×1920 세로 MP4로 저장할 수 있습니다.
+[한국어](README.ko.md) · [Instagram](https://www.instagram.com/sceneit.shorts/)
 
-## 로그인 없이 시작하기
+Sceneit is an open-source editor for Roblox shorts. Give it a gameplay recording and a one-line prompt. It picks clips, adds English or Korean captions, and lets you fine-tune the result in your browser before exporting a vertical MP4.
 
-Apple Silicon Mac(M 시리즈)과 macOS 14 이상이 필요합니다. 배포 앱은 Developer ID로 서명하고 Apple 공증을 받았습니다.
+## Download for Mac
 
-1. [Mac 앱 다운로드 (.zip)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.3/Sceneit-macos-arm64.zip) 후 압축을 풀고 `Sceneit.app`을 두 번 클릭합니다. 기본 브라우저에서 편집기가 열립니다.
-2. **로그인 없이 샘플 편집해 보기**를 누릅니다. 타임라인에서 컷이나 자막을 바꾸면 **편집 저장**을 누르세요.
-3. **좋아요, 영상 뽑기**를 누르고 렌더링이 끝나면 **MP4 받기**를 누릅니다.
+[Download Sceneit for Mac (.zip)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.3/Sceneit-macos-arm64.zip)
 
-[![같은 로블록스 원본을 한 장면 형식으로 편집한 한국어·영어 결과](docs/demo/chihuahua-moment.jpg)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-Chihuahua-KO-EN.mp4)
+Requires an Apple Silicon Mac and macOS 14 or later. The app is signed with Developer ID and notarized by Apple. Unzip the download and double-click `Sceneit.app` to open the browser editor. The editor menus are in Korean, so the steps below include the labels you'll see.
 
-[치와와 ‘한 장면’ 한·영 자동 편집 비교 보기 · 7초, 소리 있음](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-Chihuahua-KO-EN.mp4)
+1. Choose **로그인 없이 샘플 편집해 보기** to open a sample with cuts and captions. It works without an account or API key.
+2. Adjust the timeline if you like, then choose **편집 저장** to save your changes.
+3. Choose **좋아요, 영상 뽑기** to render, then **MP4 받기** to download your 1080 × 1920 MP4.
 
-[성능 측정 결과와 재현 방법](docs/benchmark.md) · [오류 보고와 기여 방법](CONTRIBUTING.md)
+[![A Roblox Chihuahua short edited with the Korean and English One Moment presets](docs/demo/chihuahua-moment.jpg)](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-Chihuahua-KO-EN.mp4)
 
-## 내 영상 편집하기
+[Watch the 7-second Korean and English comparison](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-Chihuahua-KO-EN.mp4)
 
-### 모델 선택
+## Edit your own footage
 
-내 영상을 편집하려면 상단의 **모델 선택**을 누르고 연결 방식을 고릅니다.
+### Connect a model
 
-| 연결 방식 | 설정 방법 |
-|---|---|
-| **ChatGPT** | Codex로 ChatGPT 계정에 로그인하고 **모델 사용**을 누릅니다. |
-| **Claude** | Claude Code로 Anthropic 계정에 로그인하고 **모델 사용**을 누릅니다. |
-| **API** | 키를 붙여넣으면 Sceneit이 공급자와 기본 이미지 입력 모델을 표시합니다. 키 형식만으로 구분하기 어려울 때는 발급처를 고른 뒤 **API 키 적용**을 누릅니다. 키의 유효성과 모델 접근 권한은 첫 편집에서 확인됩니다. |
+Open **모델 선택** in the top bar and choose a connection.
 
-계정 연결 메뉴에서 공식 도구 설치와 로그인을 시작할 수 있습니다. 새 프로젝트의 기본 모델과 이미 열린 프로젝트의 모델은 따로 저장됩니다. 화면에 입력한 API 키는 앱을 종료하면 지워집니다.
+| Connection | Setup |
+| --- | --- |
+| **ChatGPT** | Sign in through the local Codex CLI and select **모델 사용**. |
+| **Claude** | Sign in through the local Claude Code CLI and select **모델 사용**. |
+| **API** | Paste a key and select **API 키 적용**. Sceneit selects a default model that can process images. If the key format is ambiguous, choose the issuing provider. |
 
-### 새 프로젝트에서 쇼츠 만들기
+You can start CLI installation and sign-in from the connection menu. For API keys, Sceneit checks validity and model access on your first editing request. Keys entered in the editor are cleared when the app quits.
 
-1. **새 프로젝트**에서 원본 영상을 추가하고 상황을 한 줄 적습니다. 예를 들어 “왁뿌에서 젤리, 뽁뽁이, 자판을 차례로 밟아 봤어.”
-2. **편집 옵션**에서 한국어는 `roblox_ko`, 영어는 `roblox_en`을 선택합니다. 두 프리셋의 기본 편집 형식은 **자동**입니다. 게임 소개, 한 장면, 단계·비교·목록, 제작자 메시지, 1인칭 이야기 중 직접 고를 수도 있습니다.
-3. **시작**을 누르고 컷을 확인한 뒤 **좋아요, 자막 넣기**를 누릅니다. 미리보기에서 **자막 위치**를 누르고 글씨를 끌어 옮길 수 있습니다. 타임라인에서 컷이나 자막을 고쳤다면 **편집 저장**을 누릅니다.
-4. **좋아요, 영상 뽑기**를 누르고 완성된 MP4를 내려받습니다. 저장에 실패하면 **렌더링 다시 시도**로 기존 컷과 자막을 사용해 다시 저장합니다.
+### Make a short
 
-자막 단계의 **따라가는 반응 자막**에서 캐릭터 등 따라갈 위치와 문구를 선택할 수 있습니다. 작업은 Mac의 `~/Library/Application Support/Sceneit/work`에 보관됩니다.
+1. Choose **새 프로젝트**, add a gameplay recording, and describe the scene in one line. For example, “A Chihuahua tests three squishy floors in a Roblox obby.”
+2. Under **편집 옵션**, choose `roblox_en` for English captions or `roblox_ko` for Korean. Both presets can choose the format automatically or let you pick a game introduction, a single moment, steps or a comparison, a creator message, or a first-person story.
+3. Choose **시작** to generate cuts. Review the timeline, then choose **좋아요, 자막 넣기** to add captions. Use **자막 위치** to drag captions in the preview and **편집 저장** to save manual timeline edits.
+4. Render and download the MP4. If rendering fails, **렌더링 다시 시도** retries with the saved cuts and captions.
 
-## 소스에서 실행하기 (macOS)
+During caption editing, **따라가는 반응 자막** lets you add a short reaction caption that follows a point in the video.
 
-Git과 Python 3.10 이상이 필요합니다.
+AI edits send extracted frames and your prompt to the provider you selected. Requests may count toward your plan's usage or incur API charges. Regenerating captions keeps manual cuts. Regenerating cuts rebuilds the timeline. The Mac app stores projects under `~/Library/Application Support/Sceneit/work`.
+
+## Run from source on macOS
+
+Install Git and Python 3.10 or later, then run these commands.
 
 ```sh
 git clone https://github.com/penguin-in-forest/Sceneit.git
@@ -52,23 +56,18 @@ python3 -m venv .venv
 .venv/bin/python -m sceneit_fc.app
 ```
 
-터미널을 열어 둔 채 브라우저에서 [로컬 편집 화면](http://localhost:8000)을 엽니다. 다른 운영체제에서는 [FilmCraft CLI 빌드 안내](scripts/get_filmcraft.py)를 참고하세요.
+Leave the process running and open the [local editor](http://localhost:8000) in your browser. See the [FilmCraft setup script](scripts/get_filmcraft.py) for engine setup on other platforms and the [macOS packaging guide](macos/README.md) for building and signing the app.
 
-Mac 앱 자체를 빌드하거나 서명하려면 [macOS 패키징 안내](macos/README.md)를 확인하세요.
-
-명령줄에서도 같은 편집을 실행할 수 있습니다. 명령줄 기본 연결은 Claude Code이며, ChatGPT 계정은 `--model codex:`로 선택합니다.
+You can also edit from the command line. The CLI defaults to Claude Code. Use `--model codex:` to connect through Codex.
 
 ```sh
-.venv/bin/python -m sceneit_fc.run all gameplay --video clip.mp4 --preset roblox_ko --situation "왁뿌에서 젤리를 밟아 봤어"
+.venv/bin/python -m sceneit_fc.run all gameplay --video clip.mp4 --preset roblox_en --situation "A Chihuahua tries a Roblox obby"
 ```
 
-## 편집 전에 알아두기
+## Feedback and license
 
-- **AI 사용량** · AI 편집을 시작하면 영상에서 추출한 화면과 상황 설명을 선택한 AI 공급자가 처리합니다. 계정의 이용 방식에 따라 사용량이 차감되거나 비용이 발생할 수 있습니다.
-- **수정 내용 저장** · 자막만 다시 생성하면 직접 고친 컷이 유지됩니다. 컷을 다시 생성하면 타임라인이 새로 만들어져 직접 편집한 내용이 사라집니다.
+- [Report a bug or share editing feedback](https://github.com/penguin-in-forest/Sceneit/issues). Include your OS, the step you reached, and any error message.
+- [Contributing and local tests (Korean)](CONTRIBUTING.md)
+- [Benchmark and reproduction steps (Korean)](docs/benchmark.md)
 
-## 라이선스와 피드백
-
-Sceneit 코드와 문서는 [MIT 라이선스](LICENSE)를 따릅니다. 편집·렌더링에 사용하는 [FilmCraft](https://github.com/storytold/filmcraft)와 [동봉한 글꼴](sceneit_fc/assets/fonts)에는 각각의 라이선스가 적용됩니다. 왁뿌 데모 영상과 음원은 공개 허락을 받은 시연 자료로, MIT 라이선스 적용 대상에서 제외합니다.
-
-설치나 편집 중 문제가 생기면 사용한 운영체제, 막힌 단계와 오류 메시지를 [GitHub Issues](https://github.com/penguin-in-forest/Sceneit/issues)에 알려 주세요. 로컬 테스트와 재현 정보는 [기여 안내](CONTRIBUTING.md)를 참고하세요.
+Sceneit code and documentation use the [MIT license](LICENSE). [FilmCraft](https://github.com/storytold/filmcraft) and [bundled fonts](sceneit_fc/assets/fonts) have their own licenses. The Wakppu demo footage and audio are shared with permission and fall outside the MIT license.
