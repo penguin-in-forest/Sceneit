@@ -157,6 +157,24 @@ def duration(project):
     return fc.inspect_sequence(project)["durationFrames"] / FPS
 
 
+POSITIONED_CAPTION = "Sceneit positioned caption"
+
+
+def active_sequence(doc):
+    return doc["project"]["items"][str(doc["view"]["active_sequence"])]["kind"]["Sequence"]
+
+
+def positioned_captions(seq):
+    for track in seq["video_tracks"]:
+        for clip in track["items"]:
+            for effect in clip["effects"]:
+                if effect["effect"] == "graphic_text":
+                    params = effect["params"]
+                    if params.get("name", {}).get("value", {}).get("Text") == POSITIONED_CAPTION:
+                        yield clip, params
+                        break
+
+
 POP = {  # 단어 카드(등장 효과가 있는 글자 그래픽) 기본 모양. 프리셋 preset.json의 "pop"으로 켜고 바꾼다
     "roles": ["body"],  # 이 역할의 자막을 자막 트랙 대신 글자 그래픽으로 올린다
     "font": "Montserrat", "fontStyle": "ExtraBold", "size": 120, "color": "#ffffff", "stroke": 10, "shadow": True,
@@ -237,6 +255,9 @@ def set_captions(project, subs, fit_video=None, caption=None, overrides=None, la
         subs = [s for s in subs if (s.get("role") if s.get("role") in ROLES else "body") not in skip]
     old = json.loads(fc.call(["exec", "captions.list"], project=project)).get("tracks", [])
     steps = [("captions.deleteTrack", {"track": t["id"]}) for t in old]
+    positioned = [clip["id"] for clip, _ in positioned_captions(active_sequence(json.loads(project.read_text())))]
+    if positioned:
+        steps.append(("timeline.delete", {"clips": positioned}))
     names = {}
     for role in ROLES:
         mine = [s for s in subs if (s.get("role") if s.get("role") in ROLES else "body") == role]

@@ -68,6 +68,20 @@ class PlanFlow(unittest.TestCase):
         plan, meta = presets.after_plan({"checks": {}}, {"cuts": []}, {"cost": 1}, "P", self.w / "plan", [])
         self.assertNotIn("checks", plan)
 
+    def test_manual_format_outranks_a_better_length_match(self):
+        cfg = {**cfg_for("roblox_en", self.w), "editing_format": "moment"}
+        other = {"format": "intro", "cuts": [{"src": 0, "t0": 0, "t1": 23}]}
+        chosen = {"format": "moment", "cuts": [{"src": 0, "t0": 0, "t1": 8}]}
+        meta = {"cost": 1.0, "session": "s"}
+        with mock.patch.object(presets, "retry_ask", return_value=(chosen, meta)) as retry:
+            result, _ = presets.after_plan(cfg, other, meta, "P", self.w / "plan", [100.0])
+        self.assertIn('"moment"', retry.call_args.args[1][-1])
+        self.assertEqual(result["format"], "moment")
+
+        with mock.patch.object(presets, "retry_ask", return_value=(other, meta)):
+            result, _ = presets.after_plan(cfg, chosen, meta, "P", self.w / "plan", [100.0])
+        self.assertEqual(result["format"], "moment")
+
 
 class SubsFlow(unittest.TestCase):
     def setUp(self):
