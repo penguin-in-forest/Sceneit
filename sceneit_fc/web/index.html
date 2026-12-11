@@ -234,10 +234,8 @@ button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px
     <div class="menu-fields">
       <label id="cliModelLabel">모델<select id="modelName"></select></label>
       <label id="effortLabel" hidden>추론 수준<select id="effort"></select></label>
-      <label id="modelIdLabel" hidden>모델 ID<input id="modelId" type="text" maxlength="200" autocomplete="off" spellcheck="false" list="modelHints"></label>
-      <datalist id="modelHints"></datalist>
+      <label id="keyLabel" hidden>API 키<input id="apiKey" type="password" maxlength="4096" autocomplete="off" spellcheck="false"></label>
       <label id="vendorLabel" hidden>API 공급자<select id="apiVendor"></select></label>
-      <label id="keyLabel" hidden><span id="keyTitle">API 키</span><input id="apiKey" type="password" autocomplete="off" spellcheck="false"></label>
       <p class="menu-note" role="status" id="connectionStatus"></p>
       <button class="btn" id="connectAction" type="button" hidden></button>
       <button class="btn primary" id="applyModel" type="button">모델 사용</button>
@@ -866,7 +864,7 @@ setInterval(() => { if (st && st.busy && $("elapsed")) $("elapsed").textContent 
 const names = {codex:"ChatGPT", claude:"Claude", api:"API"};
 const effortNames = {low:"낮음", medium:"보통", high:"높음", xhigh:"매우 높음"};
 let defaultChoice = {provider:"", model:"", effort:""};
-let catalog = [], draft, setupTimer, setupId = 0, setupAction;
+let catalog = [], draft, setupTimer, setupId = 0, setupAction, apiKeyReady = false;
 function currentChoice() { return cur ? st || {} : defaultChoice; }
 function updateChip() {
   const c = currentChoice();
@@ -931,28 +929,22 @@ $("menuBack").onclick = () => {
   const b = providerButtons.find(b => b.dataset.provider === draft.provider);
   showRoot(); b?.focus();
 };
-function inferVendor(model) {
-  if (model.includes("/")) return "openrouter";
-  if (/^claude-/i.test(model)) return "anthropic";
-  if (/^(kimi|moonshot)-/i.test(model)) return "moonshot";
-  if (/^deepseek-/i.test(model)) return "deepseek";
-  if (/^(gpt-|chatgpt-|o[1-9](?:-|$))/i.test(model)) return "openai";
-  return "";
+function updateApiApply() {
+  $("applyModel").disabled = !draft.vendor || !(apiKeyReady || $("apiKey").value.trim());
 }
-function syncApiVendor(force = false) {
+function syncApiKey() {
   const vendors = catalog.find(p => p.id === "api").vendors;
-  draft.model = $("modelId").value.trim();
-  const vendor = $("apiVendor").value || inferVendor(draft.model);
-  const entry = vendors.find(v => v.id === vendor);
-  $("applyModel").disabled = !entry || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/.test(draft.model);
-  if (draft.vendor === vendor && !force) return;
-  draft.vendor = vendor;
-  $("apiKey").value = "";
-  $("keyTitle").textContent = entry ? entry.label + " API 키" : "API 키";
-  $("keyLabel").hidden = !entry;
-  const id = ++setupId;
-  if (entry) { $("connectionStatus").textContent = "키 확인 중…"; checkConnection(id); }
-  else $("connectionStatus").textContent = draft.model ? "이 모델의 API 공급자를 선택해 주세요." : "이미지를 읽을 수 있는 모델 ID를 입력해 주세요.";
+  const key = $("apiKey").value.trim(), c = currentChoice();
+  const savedVendor = c.provider === "api" ? c.vendor : undefined;
+  const inferred = vendors.find(v => v.key_prefixes?.some(prefix => key.startsWith(prefix)));
+  const entry = inferred || vendors.find(v => v.id === (key ? $("apiVendor").value : savedVendor));
+  draft.vendor = entry?.id;
+  draft.model = entry && entry.id === savedVendor ? c.model : undefined;
+  $("vendorLabel").hidden = !key || Boolean(inferred);
+  $("connectionStatus").textContent = key
+    ? (entry ? `${entry.label} · ${draft.model || entry.model_hint}` : "이 키를 발급한 공급자를 선택해 주세요.")
+    : (apiKeyReady ? "키 설정됨 · 첫 편집에서 유효성을 확인해요." : "입력한 키는 앱을 종료하면 지워져요.");
+  updateApiApply();
 }
 async function selectProvider(provider) {
   const id = ++setupId, c = currentChoice();
@@ -968,19 +960,17 @@ async function selectProvider(provider) {
   $("providerTitle").textContent = names[provider];
   $("menuRoot").hidden = true; $("menuDetail").hidden = false; menu.dataset.level = "detail";
   $("cliModelLabel").hidden = isApi; $("effortLabel").hidden = true;
-  $("modelIdLabel").hidden = $("vendorLabel").hidden = !isApi;
-  $("keyLabel").hidden = true; $("apiKey").value = "";
+  $("vendorLabel").hidden = true;
+  $("keyLabel").hidden = !isApi; $("apiKey").value = "";
   $("connectAction").hidden = true; $("applyModel").disabled = false;
+  $("applyModel").textContent = isApi ? "API 키 적용" : "모델 사용";
   if (isApi) {
     const vendors = catalog.find(p => p.id === "api").vendors;
-    $("apiVendor").replaceChildren(new Option("모델 이름으로 자동 선택",""), ...vendors.map(v => new Option(v.label,v.id)));
-    $("modelHints").replaceChildren(...vendors.map(v => new Option(v.label,v.model_hint)));
-    $("modelId").placeholder = "예: " + vendors[0].model_hint;
-    $("modelId").value = draft.model;
-    const saved = c.provider === "api" ? c.vendor || "openai" : "";
-    $("apiVendor").value = saved === inferVendor(draft.model) ? "" : saved;
-    syncApiVendor(true);
-    $("modelId").focus();
+    $("apiVendor").replaceChildren(new Option("공급자 선택",""), ...vendors.map(v => new Option(v.label,v.id)));
+    apiKeyReady = false;
+    syncApiKey();
+    $("apiKey").focus();
+    if (draft.vendor) await checkConnection(id);
   } else {
     setModelOptions(); $("modelName").focus();
     $("connectionStatus").textContent = "로그인 상태 확인 중…";
@@ -991,13 +981,15 @@ async function checkConnection(id) {
   try {
     const s = await api(statusPath(draft));
     if (id !== setupId) return;
-    const key = draft.provider === "api";
+    if (draft.provider === "api") {
+      apiKeyReady = s.ready;
+      syncApiKey();
+      return;
+    }
     setupAction = s.installed ? "login" : "install";
-    $("connectAction").hidden = key || s.ready || s.busy;
+    $("connectAction").hidden = s.ready || s.busy;
     $("connectAction").textContent = s.installed ? "브라우저에서 로그인" : "공식 도구 설치";
-    $("connectionStatus").textContent = key
-      ? (s.ready ? "키 설정됨 · 첫 편집에서 유효성을 확인해요." : "입력한 키는 앱을 종료하면 지워져요.")
-      : s.ready ? "이 Mac에 로그인되어 있어요."
+    $("connectionStatus").textContent = s.ready ? "이 Mac에 로그인되어 있어요."
       : s.busy ? (s.action === "login" ? "브라우저에서 로그인을 마쳐 주세요." : "공식 도구를 설치하고 있어요.")
       : s.failed ? "연결을 완료하지 못했어요. 다시 시도해 주세요."
       : s.installed ? "계정 로그인이 필요해요." : "이 Mac에 연결 도구를 설치해 주세요.";
@@ -1005,8 +997,11 @@ async function checkConnection(id) {
   } catch (e) { if (id === setupId) $("connectionStatus").textContent = e.message; }
 }
 providerButtons.forEach(b => b.onclick = () => selectProvider(b.dataset.provider));
-$("apiVendor").onchange = () => syncApiVendor();
-$("modelId").oninput = () => syncApiVendor();
+$("apiVendor").onchange = syncApiKey;
+$("apiKey").oninput = () => {
+  $("apiVendor").value = "";
+  syncApiKey();
+};
 $("modelName").onchange = () => { draft.model = $("modelName").value; setModelOptions(); };
 $("effort").onchange = () => { draft.effort = $("effort").value; };
 $("connectAction").onclick = async () => {
@@ -1019,20 +1014,28 @@ $("connectAction").onclick = async () => {
   finally { $("connectAction").disabled = false; }
 };
 $("applyModel").onclick = async () => {
-  const id = setupId, target = cur, choice = {...draft}, key = $("apiKey").value.trim();
+  const choice = {...draft}, target = cur, key = $("apiKey").value.trim();
+  const id = choice.provider === "api" ? ++setupId : setupId;
   $("applyModel").disabled = true;
+  if (choice.provider === "api") $("apiVendor").disabled = $("apiKey").disabled = true;
   try {
     const route = target ? `/api/projects/${enc(target)}/connection` : "/api/connections/default";
     if (key && choice.provider === "api") {
       await api("/api/connections/api/key", {method:"POST", body:JSON.stringify({vendor:choice.vendor, key})});
-      if (id === setupId) $("apiKey").value = "";
+      if (id !== setupId) return;
     }
     const result = await api(route, {method:"PUT", body:JSON.stringify(choice)});
     if (target && cur === target) { st = result; draw(); } else if (!target) defaultChoice = result;
     updateChip();
     if (id === setupId) menu.hidePopover();
   } catch(e) { if (id === setupId) $("connectionStatus").textContent = e.message; }
-  finally { if (id === setupId) $("applyModel").disabled = false; }
+  finally {
+    if (choice.provider === "api") $("apiVendor").disabled = $("apiKey").disabled = false;
+    if (id === setupId) {
+      if (choice.provider === "api") updateApiApply();
+      else $("applyModel").disabled = false;
+    }
+  }
 };
 $("sampleBtn").onclick = async () => {
   $("sampleBtn").disabled = true;

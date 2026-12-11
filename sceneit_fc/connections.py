@@ -10,13 +10,15 @@ from fastapi import APIRouter, HTTPException
 from . import ai
 
 router = APIRouter(prefix="/api/connections")
-MODELS = {"claude": "", "codex": "codex:", "api": "openai:gpt-4.1-mini"}
 VENDORS = [
-    {"id": "openai", "label": "OpenAI", "model_hint": "gpt-4.1-mini", "vision": True},
-    {"id": "anthropic", "label": "Anthropic", "model_hint": "claude-sonnet-5-5", "vision": True},
+    {"id": "openai", "label": "OpenAI", "model_hint": "gpt-6-luna", "vision": True,
+     "key_prefixes": ["sk-proj-", "sk-svcacct-"]},
+    {"id": "anthropic", "label": "Anthropic", "model_hint": "claude-sonnet-5-5", "vision": True,
+     "key_prefixes": ["sk-ant-api03-"]},
     {"id": "moonshot", "label": "Moonshot", "model_hint": "kimi-k3.1-pro", "vision": True},
     {"id": "deepseek", "label": "DeepSeek", "model_hint": "deepseek-flash", "vision": True},
-    {"id": "openrouter", "label": "OpenRouter", "model_hint": "openai/gpt-4.1-mini", "vision": True},
+    {"id": "openrouter", "label": "OpenRouter", "model_hint": "openai/gpt-6-luna", "vision": True,
+     "key_prefixes": ["sk-or-v1-"]},
 ]
 OPTIONS = [
     {"id": "claude", "label": "Claude 연결", "default_model": "", "models": [
@@ -29,7 +31,8 @@ OPTIONS = [
         *[{"id": name, "label": label, "efforts": ["low", "medium", "high", "xhigh"]}
           for name, label in (("gpt-6.2-sol", "GPT-6.2 Sol"), ("gpt-6.1-sol", "GPT-6.1 Sol"), ("gpt-6-luna", "GPT-6 Luna"))],
     ]},
-    {"id": "api", "label": "API로 사용하기", "default_model": "gpt-4.1-mini", "vendors": VENDORS, "models": [
+    {"id": "api", "label": "API로 사용하기", "default_model": VENDORS[0]["model_hint"], "vendors": VENDORS, "models": [
+        {"id": "gpt-6-luna", "label": "GPT-6 Luna", "efforts": []},
         {"id": "gpt-4.1-mini", "label": "GPT-4.1 mini", "efforts": []},
         {"id": "gpt-4.1", "label": "GPT-4.1", "efforts": []},
     ]},
@@ -138,7 +141,7 @@ def cli_env(binary):
 
 
 def status(provider, vendor="openai"):
-    if provider not in MODELS:
+    if not any(p["id"] == provider for p in OPTIONS):
         raise HTTPException(400, "지원하지 않는 AI 연결입니다.")
     if provider == "api":
         vendor = api_vendor(vendor)
@@ -171,7 +174,10 @@ def set_key(body: dict):
     key = body.get("key")
     if not isinstance(key, str) or len(key) > 4096 or not all(33 <= ord(c) <= 126 for c in key):
         raise HTTPException(400, "키 형식을 확인해 주세요.")
-    vendor = api_vendor(body.get("vendor", "openai"))
+    inferred = next((v["id"] for v in VENDORS if any(key.startswith(p) for p in v.get("key_prefixes", []))), None)
+    vendor = api_vendor(body.get("vendor", inferred))
+    if inferred and vendor != inferred:
+        raise HTTPException(400, "API 키 발급처와 선택한 공급자가 달라요.")
     ai.set_api_key(key, vendor)
     return status("api", vendor)
 
