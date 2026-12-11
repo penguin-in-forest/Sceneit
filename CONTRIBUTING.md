@@ -12,7 +12,7 @@
 
 ## 수정 검증하기
 
-[소스에서 실행하는 방법](README.md#소스에서-실행하기-macos)대로 개발 환경을 준비한 뒤, 저장소 루트에서 테스트를 실행하세요.
+[소스에서 실행하는 방법](README.ko.md#소스에서-실행하기-macos)대로 개발 환경을 준비한 뒤, 저장소 루트에서 테스트를 실행하세요.
 
 ```sh
 .venv/bin/python -m unittest discover -s tests
