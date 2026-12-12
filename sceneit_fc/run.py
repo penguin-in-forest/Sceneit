@@ -5,7 +5,7 @@ import sys
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
-from . import ai, fc, looks, presets, timeline
+from . import ai, fc, looks, presets, sound, timeline
 from .sheets import describe, project_sheets, source_sheets
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -108,6 +108,31 @@ def cmd_prep(cfg):
     idx = source_sheets(cfg["videos"], wdir(cfg) / "plan")
     print(f"원본 시트 {len(idx)}장")
     presets.after_prep(cfg, wdir(cfg))
+    listen(cfg)
+
+
+def listen(cfg):
+    """원본의 소리를 읽어 sound.json과 plan/sound.txt로 남긴다. 실패해도 편집은 소리 없이 이어 간다."""
+    w = wdir(cfg)
+    try:
+        sounds = {str(i): sound.analyze(v, w / "plan") for i, v in enumerate(cfg["videos"])}
+    except Exception as e:  # 받아쓰기 한도, 네트워크 등
+        print(f"소리 분석을 건너뜀: {e}")
+        (w / "sound.json").unlink(missing_ok=True)
+        return
+    if not any(sounds.values()):
+        (w / "sound.json").unlink(missing_ok=True)
+        return
+    (w / "sound.json").write_text(json.dumps(sounds, ensure_ascii=False), encoding="utf-8")
+    (w / "plan" / "sound.txt").write_text(sound.describe_sources(sounds), encoding="utf-8")
+    heard = [x for x in sounds.values() if x]
+    print("원본 소리: 말 {}덩이, 이름 붙은 소리 {}개, 그 밖의 큰 소리 {}개{}".format(
+        sum(len(x["speech"]) for x in heard), sum(len(x["events"]) for x in heard), sum(len(sound.other_bursts(x)) for x in heard),
+        "" if any(x["heard"] for x in heard) else " (받아쓰기 없음: ELEVENLABS_API_KEY가 없어요)"))
+
+
+def sounds_of(cfg):
+    return read_json(cfg, "sound.json") or {}
 
 
 def revise(feedback, current):
@@ -159,7 +184,8 @@ def cmd_plan(cfg, feedback=None):
         idx = json.loads((d / "index.json").read_text())
         copy_texts(cfg, d)
         look_rule = looks.prompt_rule() if cfg.get("look_auto") else ""
-        prompt = fill("plan.txt", situation=cfg["situation"], sheets=describe(idx), length=cfg["length"], cut_rule=CUT_RULES[cfg["cut"]], look_rule=look_rule)
+        sound_rule = sound.PLAN_RULE if (d / "sound.txt").exists() else ""
+        prompt = fill("plan.txt", situation=cfg["situation"], sheets=describe(idx), length=cfg["length"], cut_rule=CUT_RULES[cfg["cut"]], look_rule=look_rule, sound_rule=sound_rule)
         if feedback:
             prompt += "\n\n" + revise(feedback, now(cfg, "plan.json"))
     selected = cfg.get("editing_format")
@@ -177,6 +203,9 @@ def cmd_plan(cfg, feedback=None):
     plan, meta = presets.after_plan(cfg, plan, meta, prompt, d, durations)
     if selected and plan.get("format") != selected:
         raise RuntimeError("AI가 선택한 편집 형식을 지키지 못했어요. 같은 형식으로 다시 요청해 주세요.")
+    plan["cuts"], moved = sound.snap_cuts(plan["cuts"], sounds_of(cfg), durations)
+    if moved:
+        print(f"  소리에 맞춰 컷 경계 {moved}곳을 옮김")
     if cfg.get("look_auto") and plan.get("look") in looks.names():
         cfg["look"] = plan["look"]
     (wdir(cfg) / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -242,7 +271,13 @@ def cmd_subs(cfg, feedback=None):
         idx = project_sheets(project_file(cfg), d)  # 자막은 입히지 않고 뽑는다
         copy_texts(cfg, d)
         shutil.copyfile(w / "plan.json", d / "plan.json")
-        prompt = fill("subs.txt", situation=cfg["situation"], duration=f"{cfg['duration']:.1f}", sheets=describe(idx), shape=caption_shape(cfg))
+        sound_rule = ""
+        sounds = sounds_of(cfg)
+        if sounds and not cfg.get("manual"):  # 편집 화면에서 컷을 손댔으면 plan.json의 컷과 완성본이 달라 시각을 못 옮긴다
+            heard = sound.on_timeline((read_json(cfg, "plan.json") or {}).get("cuts", []), sounds)
+            (d / "sound.txt").write_text(sound.describe_timeline(heard), encoding="utf-8")
+            sound_rule = sound.SUBS_RULE
+        prompt = fill("subs.txt", situation=cfg["situation"], duration=f"{cfg['duration']:.1f}", sheets=describe(idx), shape=caption_shape(cfg), sound_rule=sound_rule)
         if feedback:
             prompt += "\n\n" + revise(feedback, subs_now(cfg))
     selected = cfg.get("editing_format")
