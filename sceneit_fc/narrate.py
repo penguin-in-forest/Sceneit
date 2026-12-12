@@ -17,6 +17,12 @@ VOICES = {"adam": "pNInz6obpgDQGcFmaJgB", "liam": "TX3LPaxmHKxFdv7VOQHJ", "brian
 MODEL = "eleven_multilingual_v2"
 
 
+def _ssl_context():
+    """macOS의 python.org 파이썬은 인증서 묶음이 없어 /etc/ssl/cert.pem을 직접 준다. 다른 OS는 기본값을 쓴다."""
+    ca = "/etc/ssl/cert.pem"
+    return ssl.create_default_context(cafile=ca if os.path.exists(ca) else None)
+
+
 def synth(text, out, voice="adam", speed=1.0):
     """text를 읽은 mp3를 out에 쓰고 [(시작, 끝, 단어)]를 돌려준다."""
     key = os.environ.get("ELEVENLABS_API_KEY")
@@ -26,7 +32,7 @@ def synth(text, out, voice="adam", speed=1.0):
     req = urllib.request.Request(API.format(voice=VOICES.get(voice, voice)), method="POST", data=json.dumps(body).encode(),
                                  headers={"xi-api-key": key, "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=180, context=ssl.create_default_context(cafile="/etc/ssl/cert.pem")) as r:
+        with urllib.request.urlopen(req, timeout=180, context=_ssl_context()) as r:
             data = json.load(r)
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"일레븐랩스 {e.code}: {e.read()[:300]!r}")
