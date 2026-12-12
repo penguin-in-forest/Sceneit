@@ -3,8 +3,8 @@
 AI는 화면 시트만 보고 소리는 못 듣는다. 그래서 컷이 효과음이나 말 한가운데에서 끊기고, 들리는 말을 자막에 쓰지도 못한다.
 여기서 세 가지를 만든다.
 - 큰 소리 구간: 음량이 주변보다 갑자기 커지는 구간. 무슨 소리인지는 모른다. 항상 잰다(numpy만 쓴다).
-- 말소리와 이름 붙은 소리: 일레븐랩스 받아쓰기(Scribe)가 단어 시각과 [웃음] 같은 소리 이름을 준다.
-  환경변수 ELEVENLABS_API_KEY가 있을 때만 쓰고, 이때 원본의 소리가 일레븐랩스로 올라간다. 없으면 건너뛴다.
+- 말소리와 이름 붙은 소리: ELEVENLABS_API_KEY가 있으면 일레븐랩스 Scribe(단어 시각 + [웃음] 같은 소리 이름),
+  없고 OPENAI_API_KEY가 있으면 OpenAI Whisper(단어 시각만)로 받아쓴다. 이때 원본의 소리가 그 서비스로 올라간다. 둘 다 없으면 건너뛴다.
 - 컷 경계 옮기기: 경계가 말이나 짧은 소리 한가운데에 있으면 가까운 끝으로 옮긴다(snap_cuts).
 """
 import json
@@ -26,6 +26,7 @@ EVENT_MIN, EVENT_KEEP = 0.15, 8.0  # 이 범위를 벗어난 이름 붙은 소�
 PHRASE_GAP = 0.6  # 단어 사이가 이만큼 벌어지면 다른 말로 나눈다
 REACH = 0.7  # 컷 경계를 옮기는 최대 거리(초)
 STT = "https://api.elevenlabs.io/v1/speech-to-text"
+OPENAI_STT = "https://api.openai.com/v1/audio/transcriptions"
 
 
 def export_audio(video, out, fmt="wav"):
@@ -87,24 +88,52 @@ def _ssl_context():
     return ssl.create_default_context(cafile=ca if os.path.exists(ca) else None)
 
 
-def transcribe(audio):
-    """일레븐랩스 Scribe로 받아쓴 단어 목록 [{"type": "word"|"audio_event", "t0", "t1", "text"}]. 키가 없으면 None."""
-    key = os.environ.get("ELEVENLABS_API_KEY")
-    if not key:
-        return None
+def _post_file(url, headers, fields, audio):
+    """파일 하나와 글자 필드들을 multipart로 올리고 JSON 응답을 돌려준다. fields는 (이름, 값) 목록."""
     mark = uuid.uuid4().hex
-    fields = {"model_id": "scribe_v1", "tag_audio_events": "true", "timestamps_granularity": "word"}
-    body = b"".join(f'--{mark}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields.items())
+    body = b"".join(f'--{mark}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in fields)
     body += f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="{Path(audio).name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
     body += Path(audio).read_bytes() + f"\r\n--{mark}--\r\n".encode()
-    req = urllib.request.Request(STT, method="POST", data=body, headers={"xi-api-key": key, "Content-Type": f"multipart/form-data; boundary={mark}"})
+    req = urllib.request.Request(url, method="POST", data=body, headers={**headers, "Content-Type": f"multipart/form-data; boundary={mark}"})
     try:
         with urllib.request.urlopen(req, timeout=600, context=_ssl_context()) as r:
-            data = json.load(r)
+            return json.load(r)
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"일레븐랩스 받아쓰기 {e.code}: {e.read()[:300]!r}")
+        raise RuntimeError(f"받아쓰기 {e.code}: {e.read()[:300]!r}")
+
+
+def _scribe(audio, key):
+    """일레븐랩스 Scribe. 단어 시각과 [웃음] 같은 소리 이름을 준다."""
+    data = _post_file(STT, {"xi-api-key": key}, [("model_id", "scribe_v1"), ("tag_audio_events", "true"), ("timestamps_granularity", "word")], audio)
     return [{"type": w["type"], "t0": round(float(w["start"]), 2), "t1": round(float(w["end"]), 2), "text": w["text"].strip()}
             for w in data.get("words", []) if w.get("type") in ("word", "audio_event") and w.get("text", "").strip()]
+
+
+def _whisper(audio, key):
+    """OpenAI Whisper. 단어 시각만 준다(소리 이름 없음). 말이 없는 구간에서 지어낸 문장은 구간의 신뢰도로 걸러 낸다."""
+    data = _post_file(OPENAI_STT, {"Authorization": f"Bearer {key}"}, [("model", "whisper-1"), ("response_format", "verbose_json"),
+                      ("timestamp_granularities[]", "word"), ("timestamp_granularities[]", "segment")], audio)
+    bad = [(g["start"], g["end"]) for g in data.get("segments", []) if g.get("no_speech_prob", 0) > 0.6 or g.get("avg_logprob", 0) < -1.0]
+    words = []
+    for w in data.get("words", []):
+        t0, t1, text = float(w["start"]), float(w["end"]), str(w.get("word", "")).strip()
+        if text and not any(a <= (t0 + t1) / 2 <= b for a, b in bad):
+            words.append({"type": "word", "t0": round(t0, 2), "t1": round(t1, 2), "text": text})
+    return words
+
+
+def listener():
+    """쓸 수 있는 받아쓰기 (이름, 함수, 키). 일레븐랩스 키가 있으면 그것을, 없으면 OpenAI 키를 쓴다. 둘 다 없으면 None."""
+    for name, fn, env in (("일레븐랩스", _scribe, "ELEVENLABS_API_KEY"), ("OpenAI", _whisper, "OPENAI_API_KEY")):
+        if os.environ.get(env):
+            return name, fn, os.environ[env]
+    return None
+
+
+def transcribe(audio):
+    """받아쓴 단어 목록 [{"type": "word"|"audio_event", "t0", "t1", "text"}]. 쓸 키가 없으면 None."""
+    found = listener()
+    return found[1](audio, found[2]) if found else None
 
 
 def phrases(words):
@@ -131,7 +160,7 @@ def analyze(video, work):
         info = {"bursts": bursts(levels(wav)), "speech": [], "events": [], "heard": False}
     finally:
         wav.unlink(missing_ok=True)
-    if os.environ.get("ELEVENLABS_API_KEY"):
+    if listener():
         mp3 = export_audio(video, work / "_sound.mp3", "mp3")
         try:
             words = transcribe(mp3) or []

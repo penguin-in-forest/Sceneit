@@ -14,17 +14,18 @@ WORK = Path(os.environ.get("SCENEIT_WORK", ROOT / "work")).expanduser().resolve(
 DATA = WORK / ".filmcraft"  # 사용자 FilmCraft 설정과 섞이지 않게 따로 둔다
 APP_ID = "ai.storyteller.filmcraft"
 FONTS = ROOT / "sceneit_fc" / "assets" / "fonts"  # 자막 폰트(라이선스는 같은 폴더). 서버 CLI와 웹 편집 화면이 같은 폰트를 쓴다
-# CLI는 $HOME/Library/Fonts 도 폰트 폴더로 읽는다. CLI를 띄울 때만 HOME을 여기로 바꿔 시스템에 설치하지 않고 쓴다.
+# CLI는 $HOME 아래의 사용자 폰트 폴더도 읽는다. CLI를 띄울 때만 HOME을 여기로 바꿔 시스템에 설치하지 않고 쓴다.
 FONT_HOME = DATA / "home"
 
 
 def font_env():
-    lib = FONT_HOME / "Library" / "Fonts"
-    lib.mkdir(parents=True, exist_ok=True)
-    for f in FONTS.glob("*.[ot]tf"):
-        dst = lib / f.name
-        if not dst.exists():
-            shutil.copyfile(f, dst)
+    # macOS의 CLI는 $HOME/Library/Fonts 를, 리눅스의 CLI는 $HOME/.local/share/fonts 와 $HOME/.fonts 를 읽는다.
+    for lib in (FONT_HOME / "Library" / "Fonts", FONT_HOME / ".local" / "share" / "fonts", FONT_HOME / ".fonts"):
+        lib.mkdir(parents=True, exist_ok=True)
+        for f in FONTS.glob("*.[ot]tf"):
+            dst = lib / f.name
+            if not dst.exists():
+                shutil.copyfile(f, dst)
     return {**os.environ, "HOME": str(FONT_HOME)}
 
 
