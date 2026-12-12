@@ -136,7 +136,7 @@ def after_subs(cfg, subs, meta, prompt, d):
         subs["checks"] = {"metrics": m, "problems": problems, "retried": retried}
         line = "  검사:"
         if "coverage" in m:
-            line += f" 본문 자막 {m['coverage']:.0%}, 3초 넘는 빈 구간 {len(m['holes'])}개"
+            line += f" 본문 자막 {m['coverage']:.0%}, {(rules.get('subs') or {}).get('max_gap', 3.0):g}초 넘는 빈 구간 {len(m['holes'])}개"
         elif subs.get("showcase"):
             line += " 쇼케이스라 자막 비율 검사는 건너뜀"
         print(line + (" — 통과" if not problems else f" — 남은 문제 {len(problems)}개: " + " / ".join(problems)))

@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import shutil
 import sys
 from tempfile import TemporaryDirectory
@@ -91,6 +92,7 @@ def cmd_new(a):
         "lang": pre.get("lang", "ko"),
         "checks": pre.get("checks", {}),
         "captions": pre.get("captions", {}),
+        "box": pre.get("box"),  # 검은 띠 레이아웃에서 영상을 키워 놓을 상자(높이·위끝, 화면 높이 비율)
         "pop": pre.get("pop"),  # 있으면 본문 자막을 등장 효과가 있는 단어 카드로 올린다(timeline.set_cards)
         "cost": {},
     }
@@ -128,7 +130,7 @@ def listen(cfg):
     heard = [x for x in sounds.values() if x]
     print("원본 소리: 말 {}덩이, 이름 붙은 소리 {}개, 그 밖의 큰 소리 {}개{}".format(
         sum(len(x["speech"]) for x in heard), sum(len(x["events"]) for x in heard), sum(len(sound.other_bursts(x)) for x in heard),
-        "" if any(x["heard"] for x in heard) else " (받아쓰기 없음: ELEVENLABS_API_KEY가 없어요)"))
+        f" ({sound.listener()[0]} 받아쓰기)" if any(x["heard"] for x in heard) else " (받아쓰기 없음: ELEVENLABS_API_KEY나 OPENAI_API_KEY가 없어요)"))
 
 
 def sounds_of(cfg):
@@ -224,7 +226,7 @@ def cmd_build(cfg, with_subs=True):
     subs = (read_json(cfg, "subs.json") or {}).get("subs") if with_subs else None
     duration = timeline.build(
         project_file(cfg), cfg["videos"], plan["cuts"], cfg["layout"], subs, cfg.get("caption"), proxy_paths(cfg),
-        cfg.get("frame", "blur"), caption_overrides(cfg), cfg.get("lang", "ko"), cfg.get("pop"),
+        cfg.get("frame", "blur"), caption_overrides(cfg), cfg.get("lang", "ko"), cfg.get("pop"), cfg.get("box"),
     )
     cfg["duration"] = duration
     cfg.pop("manual", None)  # 새로 만들었으니 편집 화면에서 손댄 내용은 없다
@@ -336,7 +338,40 @@ def cmd_apply_subs(cfg):
     print(f"자막 {len(subs)}개를 편집 프로젝트에 넣음")
 
 
-def cmd_narrate(cfg, voice="adam"):
+def cmd_narrate(cfg, voice=None):
+    """내레이션을 넣고 다시 렌더한다. 한국어 프리셋은 타입캐스트, 영어 프리셋은 일레븐랩스."""
+    if cfg.get("lang", "ko") == "ko":
+        return narrate_ko(cfg, voice or os.environ.get("SCENEIT_KO_VOICE") or "jessica")
+    return narrate_en(cfg, voice or "adam")
+
+
+def narrate_ko(cfg, voice):
+    """본문 자막을 한 줄씩 읽혀 그 자막이 뜨는 자리에 놓고, 자막 시간을 말하는 구간에 맞춘다.
+    목소리는 일레븐랩스 이름(기본 jessica)이나 타입캐스트 이름(필재). 환경변수 SCENEIT_KO_VOICE로 바꾼다."""
+    from . import narrate
+
+    data = read_json(cfg, "subs.json") or {}
+    duration = cfg.get("duration") or timeline.duration(project_file(cfg))
+    lines = sorted((s for s in data.get("subs", []) if (s.get("role") or "body") == "body" and narrate.speakable(s.get("text"))), key=lambda s: float(s["t0"]))
+    if not lines:
+        raise SystemExit("읽을 본문 자막이 없어요.")
+    d = wdir(cfg) / "narration"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    made = [narrate.synth_line(" ".join(str(s["text"]).split()), d / f"{i:02d}", voice) for i, s in enumerate(lines)]
+    lengths = [n for _, n in made]
+    placed = narrate.lay_out(lines, lengths, duration)
+    clips = [(path, t) for (path, _), (_, t) in zip(made, placed) if t is not None]
+    dropped = [s for s, t in placed if t is None]
+    data["narration"] = {"voice": voice, "lines": len(clips), "seconds": round(sum(n for n, (_, t) in zip(lengths, placed) if t is not None), 2)}
+    (wdir(cfg) / "subs.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    cmd_apply_subs(cfg)
+    timeline.set_narration(project_file(cfg), clips)
+    print(f"내레이션 {len(clips)}줄({voice}), 말한 시간 {data['narration']['seconds']:.1f}초" + (f" — 영상 끝을 넘어서 {len(dropped)}줄은 읽지 않음" if dropped else ""))
+    cmd_render(cfg)
+
+
+def narrate_en(cfg, voice):
     """대본(subs.json의 script)을 일레븐랩스 목소리로 읽혀 올리고, 본문 카드를 말하는 시각에 맞춘 뒤 다시 렌더한다."""
     from . import narrate
 

@@ -100,7 +100,7 @@ def fit_margin(video, size=72.0):
     return round(max(0.03, 1 - bottom - 0.058 * k - 0.13 * k - 0.02), 3)
 
 
-def build(project, videos, cuts, layout, subs=None, caption=None, proxies=None, frame_style="blur", overrides=None, lang="ko", pop=None):
+def build(project, videos, cuts, layout, subs=None, caption=None, proxies=None, frame_style="blur", overrides=None, lang="ko", pop=None, box=None):
     """프로젝트 파일을 새로 만든다. 완성본 길이(초)를 돌려준다."""
     project = Path(project)
     project.unlink(missing_ok=True)
@@ -139,10 +139,31 @@ def build(project, videos, cuts, layout, subs=None, caption=None, proxies=None, 
             steps.append(("effects.setParam", {"clip": clip, "effect": "gaussian_blur", "param": "blurriness", "value": BLUR}))
             steps.append(("effects.setParam", {"clip": clip, "effect": "gaussian_blur", "param": "repeat_edge", "value": True}))
     fc.run(steps, project=project, save=True)
+    if fit and not blur and box:
+        set_box(project, videos, cuts, v1, box)
     attach_proxies(project, proxies)
     if subs:
         set_captions(project, subs, videos[0] if fit else None, caption, overrides, lang, pop)
     return frame / FPS
+
+
+def box_scale(info, box):
+    """영상 상자(box: 화면 높이에 대한 높이 비율 height, 위끝 top)에 원본을 높이로 맞춰 채울 때의 (크기 %, 가운데 y 픽셀).
+    가로로 넘치는 양옆은 화면 밖으로 잘린다. 상자보다 좁은 원본(세로 영상)은 폭이 화면을 넘지 않는 데까지만 키운다."""
+    height = float(box.get("height", 0.54))
+    scale = max(W / info["width"], height * H / info["height"])
+    return round(scale * 100, 3), round((float(box.get("top", (1 - height) / 2)) + height / 2) * H, 1)
+
+
+def set_box(project, videos, cuts, clips, box):
+    """검은 띠 레이아웃에서 영상을 가는 띠로 두지 않고 상자 크기로 키워 올린다(실제 한국어 릴스의 띠 있는 화면: 상자 높이가 화면의 절반쯤)."""
+    steps = []
+    for clip, c in zip(clips, cuts):
+        scale, y = box_scale(fc.probe(videos[c["src"]]), box)
+        steps.append(("effects.setParam", {"clip": clip, "effect": "motion", "param": "scale", "value": scale}))
+        steps.append(("effects.setParam", {"clip": clip, "effect": "motion", "param": "position", "value": [W / 2, y]}))
+    if steps:
+        fc.run(steps, project=project, save=True)
 
 
 def attach_proxies(project, proxies):
@@ -223,25 +244,31 @@ def set_cards(project, subs, pop):
 
 
 def set_narration(project, audio, speed=1.0):
-    """내레이션 음성 파일을 새 오디오 트랙 맨 앞에 올린다. 전에 올린 내레이션은 지운다. speed가 1보다 크면 음높이를 지킨 채 그만큼 빠르게 한다."""
+    """내레이션 음성을 새 오디오 트랙에 올린다. 전에 올린 내레이션은 지운다.
+    audio는 파일 하나(맨 앞에 놓는다)이거나 [(파일, 시작 초)] 목록. 파일 하나일 때 speed가 1보다 크면 음높이를 지킨 채 그만큼 빠르게 한다."""
     project = Path(project)
+    clips = [(audio, 0.0)] if isinstance(audio, (str, Path)) else list(audio)
     side = project.with_name(f"{project.stem}.narr.json")
     old = json.loads(side.read_text()) if side.exists() else {}
     seq = fc.inspect_sequence(project)
     live = {it["clip"] for t in seq["audio"] for it in t["items"]}
-    if old.get("clip") in live:
-        fc.run([("timeline.delete", {"clips": [old["clip"]]})], project=project, save=True)
-    steps = [("file.import", {"paths": [str(audio)]})]
+    stale = [c for c in (old.get("clips") or [old.get("clip")]) if c in live]
+    if stale:
+        fc.run([("timeline.delete", {"clips": stale})], project=project, save=True)
+        live -= set(stale)
+    if not clips:
+        side.unlink(missing_ok=True)
+        return False
+    steps = [("file.import", {"paths": [str(a) for a, _ in clips]})]
     if len(seq["audio"]) < 2:
         steps.append(("sequence.addTracks", {"video": 0, "audio": 1}))
-    res = fc.run(steps, project=project, save=True)
-    item = res[0]["items"][0]
-    fc.run([("timeline.place", {"item": item, "track": "A2", "frame": 0, "insert": False})], project=project, save=True)
+    items = fc.run(steps, project=project, save=True)[0]["items"]
+    fc.run([("timeline.place", {"item": item, "track": "A2", "seconds": float(t), "insert": False}) for item, (_, t) in zip(items, clips)], project=project, save=True)
     after = fc.inspect_sequence(project)
     new = [it["clip"] for t in after["audio"] for it in t["items"] if it["clip"] not in live]
-    if new and speed > 1.005:
+    if len(new) == 1 and speed > 1.005:
         fc.run([("clip.speedDuration", {"clips": [new[0]], "speed": round(speed * 100, 2), "maintainPitch": True})], project=project, save=True)
-    side.write_text(json.dumps({"clip": new[0] if new else None, "file": str(audio)}))
+    side.write_text(json.dumps({"clips": new, "files": [str(a) for a, _ in clips]}))
     return bool(new)
 
 

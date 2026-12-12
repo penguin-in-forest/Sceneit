@@ -6,8 +6,37 @@
  "frame": "black",
  "checks": {
   "length": true,
-  "rhythm": {"min_transitions": 1, "max_gap": 20, "max_in_10s": 3},
-  "subs": {"min_coverage": 0.75, "max_gap": 3.0, "close_gap": 1.0},
-  "title_check": true
+  "rhythm": {
+   "min_transitions": 1,
+   "max_gap": 20,
+   "max_in_10s": 3
+  },
+  "subs": {
+   "min_coverage": 0.5,
+   "max_gap": 6.0,
+   "close_gap": 0.5
+  },
+  "title_check": true,
+  "plain_speech": true
+ },
+ "box": {
+  "height": 0.54,
+  "top": 0.25
+ },
+ "captions": {
+  "title": {
+   "size": 64,
+   "margin": 0.085
+  },
+  "body": {
+   "size": 50,
+   "anchor": "bottom",
+   "margin": 0.3
+  },
+  "reaction": {
+   "size": 50,
+   "anchor": "top",
+   "margin": 0.3
+  }
  }
 }

@@ -1,4 +1,9 @@
-"""내레이션: 자막 대본(subs.json의 "script")을 일레븐랩스로 읽히고, 단어 카드를 말하는 시각에 맞춘다.
+"""내레이션. 영어도 한국어도 기본은 일레븐랩스로 읽힌다. 한국어는 타입캐스트 목소리(예: 필재)를 고르면 타입캐스트로 읽힌다.
+
+영어: 자막 대본(subs.json의 "script")을 통째로 읽히고, 단어 카드를 말하는 시각에 맞춘다.
+한국어: 본문 자막을 한 줄씩 읽혀 그 자막이 뜨는 자리에 놓는다.
+키: 환경변수 ELEVENLABS_API_KEY, TYPECAST_API_KEY.
+
 
 조사한 조회수 높은 영어 로블록스 릴스는 내레이션을 한두 단어씩 자막으로 띄운다(10초당 22~29장).
 일레븐랩스 with-timestamps API가 글자마다 시각을 돌려주므로 받아쓰기를 따로 돌릴 필요가 없다.
@@ -9,6 +14,7 @@ import json
 import os
 import re
 import ssl
+import time
 import urllib.request
 from pathlib import Path
 
@@ -80,3 +86,86 @@ def retime(subs, words, duration, roles=("body",)):
     for s in cards[len(starts):]:  # 내레이션이 끝난 뒤 남은 카드는 뺀다
         s["text"] = ""
     return len(starts)
+
+
+TYPECAST = "https://api.typecast.ai/v1/text-to-speech"
+KO_VOICES = {"필재": "tc_68257f68bc6e3c161ab5078d"}
+KO_MODEL = "ssfm-v31"
+KO_WAITS = (10, 20, 30, 40, 60)  # 429를 받았을 때 다시 부르기 전에 기다리는 초
+
+
+def speakable(text):
+    """읽을 글자가 있는 자막인지. "ㅋㅋㅋ", "..." 같은 것은 읽히지 않는다."""
+    return bool(re.search(r"[가-힣A-Za-z0-9]", str(text)))
+
+
+def trim_silence(path, floor=-45.0, keep=0.03):
+    """WAV 앞뒤의 무음만 잘라 내고 길이(초)를 돌려준다. 말 사이의 쉼은 건드리지 않는다."""
+    import wave
+
+    import numpy as np
+
+    with wave.open(str(path), "rb") as w:
+        params, raw = w.getparams(), w.readframes(w.getnframes())
+    if params.sampwidth != 2:
+        return params.nframes / params.framerate
+    x = np.frombuffer(raw, dtype="<i2").reshape(-1, params.nchannels)
+    step = max(1, params.framerate // 100)
+    mono = x.astype(np.float32).mean(axis=1) / 32768.0
+    n = len(mono) // step
+    db = 20 * np.log10(np.sqrt((mono[: n * step].reshape(n, step) ** 2).mean(axis=1)) + 1e-6)
+    loud = np.nonzero(db > floor)[0]
+    if len(loud):
+        pad = round(keep * params.framerate)
+        x = x[max(0, loud[0] * step - pad): min(len(x), (loud[-1] + 1) * step + pad)]
+    with wave.open(str(path), "wb") as w:
+        w.setparams(params)
+        w.writeframes(x.tobytes())
+    return len(x) / params.framerate
+
+
+def synth_ko(text, out, voice="필재", emotion="toneup"):
+    """text를 타입캐스트 목소리로 읽은 WAV를 out에 쓰고 길이(초)를 돌려준다. 무료 요금제는 동시 요청이 막히니 하나씩 부른다."""
+    key = os.environ.get("TYPECAST_API_KEY")
+    if not key:
+        raise RuntimeError("TYPECAST_API_KEY가 없어요")
+    body = {"voice_id": KO_VOICES.get(voice, voice), "text": text, "model": KO_MODEL, "language": "kor",
+            "prompt": {"emotion_type": "preset", "emotion_preset": emotion, "emotion_intensity": 1.0},
+            "output": {"volume": 100, "audio_pitch": 0, "audio_tempo": 1.0, "audio_format": "wav"}}
+    req = urllib.request.Request(TYPECAST, method="POST", data=json.dumps(body).encode(), headers={"X-API-KEY": key, "Content-Type": "application/json"})
+    for wait in (*KO_WAITS, None):  # 무료 요금제는 분당 요청 수가 적어 몇 줄 만에 429가 난다. 기다렸다가 다시 부른다.
+        try:
+            with urllib.request.urlopen(req, timeout=180, context=_ssl_context()) as r:
+                Path(out).write_bytes(r.read())
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or wait is None:
+                raise RuntimeError(f"타입캐스트 {e.code}: {e.read()[:300]!r}")
+            time.sleep(float(e.headers.get("Retry-After") or wait))
+    return trim_silence(out)
+
+
+def lay_out(lines, lengths, duration, gap=0.2):
+    """읽을 자막(lines)과 음성 길이로 놓을 자리를 정한다. 자막이 뜨는 시각에 시작하되 앞 음성과 겹치면 뒤로 민다.
+    [(자막, 시작 시각)]을 돌려주고, 자막은 말이 시작할 때 떠서 말이 끝날 때까지는 떠 있게 한다. 영상 끝을 넘는 줄은 뺀다(시작 시각 None)."""
+    placed, free = [], 0.0
+    for s, length in zip(lines, lengths):
+        t = max(float(s["t0"]), free)
+        if t + length > duration:
+            placed.append((s, None))
+            continue
+        # 자막은 원래 떠 있던 끝까지 둔다(말이 먼저 끝나도 화면이 비지 않게). 말이 더 길면 말이 끝날 때까지.
+        s["t0"], s["t1"] = round(t, 2), round(min(duration, max(float(s["t1"]), t + length + gap)), 2)
+        free = t + length + gap
+        placed.append((s, round(t, 2)))
+    return placed
+
+
+def synth_line(text, stem, voice):
+    """자막 한 줄을 읽힌 파일과 길이(초). voice가 타입캐스트 목소리면 타입캐스트(WAV), 아니면 일레븐랩스(MP3)."""
+    if voice in KO_VOICES:
+        out = Path(f"{stem}.wav")
+        return out, synth_ko(text, out, voice)
+    out = Path(f"{stem}.mp3")
+    words = synth(text, out, voice)
+    return out, (words[-1][1] if words else 0.0)

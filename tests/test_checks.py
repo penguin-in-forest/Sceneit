@@ -61,6 +61,26 @@ class Rhythm(unittest.TestCase):
         self.assertEqual(problems, [])  # 영어는 리듬 검사가 없다
 
 
+class PlainSpeech(unittest.TestCase):
+    def test_finds_humble_me_and_honorifics(self):
+        from sceneit_fc.checks import formal_words
+        self.assertEqual(formal_words("왜 제가 누워요;;"), ["제가"])
+        self.assertEqual(sorted(formal_words("도둑님 또 오셨네요")), ["둑님", "셨"])
+        self.assertEqual(formal_words("제 브레인롯\n그만 훔쳐가요"), ["제"])
+        self.assertTrue(formal_words("다 모여 계시네요"))
+
+    def test_plain_lines_pass(self):
+        from sceneit_fc.checks import formal_words
+        for line in ["아니 내가 왜 맞아;;", "왜 내가 누워요;;", "제발 좀", "어제 온 손님 또 왔어요", "저기 숨으면 모르냐", "이제 가요", "나 무서워요", "제일 센 놈"]:
+            self.assertEqual(formal_words(line), [], line)
+
+    def test_check_reports_them_only_when_preset_asks(self):
+        data = {"subs": [sub(0, 30, "title"), sub(1, 3, "body")], "title_check": {"대상": "a", "상황": "b", "이유": "c"}}
+        data["subs"][1]["text"] = "왜 제가 누워요"
+        self.assertTrue(any("저/제" in p for p in check_subs(data, 30, {"plain_speech": True})[0]))
+        self.assertEqual(check_subs(data, 30, {})[0], [])
+
+
 class Subs(unittest.TestCase):
     def test_roles_inferred(self):
         subs = [sub(0, 30, size=1.8), sub(1, 3), sub(4, 5, size=0.7)]
@@ -70,8 +90,11 @@ class Subs(unittest.TestCase):
         data = {"subs": [sub(0, 30, "title"), sub(0.5, 10, "body"), sub(18, 30, "body")], "title_check": {"대상": "로블록스", "상황": "만남", "이유": "웃음"}}
         problems, m = check_subs(data, 30, KO)
         self.assertAlmostEqual(m["coverage"], 0.717, places=3)
-        self.assertEqual(m["holes"], [[10.0, 18.0]])
-        self.assertEqual(len(problems), 2)
+        self.assertEqual(m["holes"], [[10.0, 18.0]])  # 한국어 한도: 절반 이상, 빈 구간 6초 이하
+        self.assertEqual(len(problems), 1)
+        thin = {**data, "subs": [sub(0, 30, "title"), sub(0.5, 6, "body"), sub(11, 16, "body"), sub(21, 25, "body")]}
+        problems, m = check_subs(thin, 30, KO)
+        self.assertEqual((m["holes"], len(problems)), ([], 1))  # 48%: 비율만 걸린다
 
     def test_showcase_skips_coverage(self):
         data = {"showcase": True, "subs": [sub(0, 30, "title")], "title_check": {"대상": "a", "상황": "b", "이유": "c"}}

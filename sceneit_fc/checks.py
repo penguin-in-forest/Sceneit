@@ -139,6 +139,17 @@ def close_gaps(subs, duration, limit):
     return changed
 
 
+ME = re.compile(r"(?:^|[\s\"'(])(저|저는|저도|저를|저만|저한테|저랑|제|제가|제게|저희|저희가)(?=[\s?!.,;~ㅋㅠ]|$)")
+HONOR = re.compile(r"셨|세요|셔요|십니|습니다|계시|시네요|시죠|시는데|시나요|[가-힣]님(?:들)?(?=[\s?!.,;~ㅋㅠ]|$)")
+PLAIN_NIM = re.compile(r"손님|선생님|주인님|하느님|하나님|형님|누님|임금님")
+
+
+def formal_words(text):
+    """자막에서 나를 가리키는 '저/제'와 높임(-시-, ~습니다, 이름 뒤 님)을 찾아 돌려준다. 낱말 자체에 붙은 님(손님 등)은 뺀다."""
+    text = PLAIN_NIM.sub("", str(text).replace("\n", " "))
+    return [m.group(1) for m in ME.finditer(text)] + [m.group(0) for m in HONOR.finditer(text)]
+
+
 def check_subs(data, duration, rules):
     subs = data.get("subs") or []
     rs = roles(subs, duration)
@@ -149,6 +160,12 @@ def check_subs(data, duration, rules):
         tc = data.get("title_check") or {}
         if not all(str(tc.get(k, "")).strip() for k in ("대상", "상황", "이유")):
             problems.append("title_check의 대상·상황·이유를 모두 채우세요. 하나라도 채울 수 없으면 제목을 다시 쓰세요.")
+    if rules.get("plain_speech"):
+        bad = [(str(s.get("text", "")).replace("\n", " "), formal_words(s.get("text", ""))) for s in subs]
+        bad = [f'"{t}"({", ".join(w)})' for t, w in bad if w]
+        if bad:
+            problems.append('나를 "저/제"로 부르거나 높임(-시-, ~습니다, 이름 뒤 님)을 쓴 자막이 있어요: ' + ", ".join(bad)
+                            + '. "나/내"로 바꾸고, 입에서 바로 나온 말로 다시 쓰세요(rules 38번).')
     r = rules.get("subs")
     if r and not data.get("showcase") and duration > 0:
         spans = body_spans(subs, duration)
