@@ -348,7 +348,7 @@ def preset_list():
     for n in presets.names():
         p = presets.load(n)
         items.append({"name": n, "label": p.get("about", n), "cut": p.get("cut"), "length": p.get("length"),
-                      "frame": p.get("frame"), "formats": presets.format_options(n)})
+                      "frame": p.get("frame"), "formats": presets.EN_FORMATS if n == "roblox_en" else {}})
     looks_list = [
         {"name": "auto", "label": "자동 (AI가 고름)", "description": "컷을 고를 때 영상 분위기에 맞는 스타일을 선택해요."},
         {"name": "basic", "label": "기본", "description": "모든 자막에 나눔고딕 Bold를 사용해요."},
@@ -393,9 +393,9 @@ def create(body: dict):
     preset = body.get("preset") if body.get("preset") in presets.names() else None
     editing_format = body.get("editing_format", "auto")
     if editing_format != "auto" and (
-        not presets.format_options(preset) or not presets.valid_format(editing_format)
+        preset != "roblox_en" or not isinstance(editing_format, str) or editing_format not in presets.EN_FORMATS
     ):
-        raise HTTPException(400, "편집 형식은 로블록스 프리셋에서 골라 주세요.")
+        raise HTTPException(400, "편집 형식은 영어 로블록스 프리셋에서 골라 주세요.")
     if "provider" in body:
         chosen = connections.selection(body)
         model = connections.model_value(chosen)

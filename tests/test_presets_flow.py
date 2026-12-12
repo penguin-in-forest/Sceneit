@@ -13,13 +13,6 @@ def cfg_for(preset, w):
     return {"name": "t", "model": "m", "length": pre["length"], "cut": pre["cut"], "checks": pre["checks"], "cost": {}, "duration": 30.0, "_w": w}
 
 
-def rhythm_cfg(w):
-    cfg = cfg_for("roblox_ko", w)
-    cfg["cut"] = "rhythm"
-    cfg["checks"]["rhythm"] = {"min_transitions": 1}
-    return cfg
-
-
 class PlanFlow(unittest.TestCase):
     def setUp(self):
         self.w = Path(tempfile.mkdtemp())
@@ -27,7 +20,7 @@ class PlanFlow(unittest.TestCase):
         (self.w / "scenes.json").write_text(json.dumps({"0": []}))
 
     def test_one_take_is_retried_in_same_session(self):
-        cfg = rhythm_cfg(self.w)
+        cfg = cfg_for("roblox_ko", self.w)
         bad = {"cuts": [{"src": 0, "t0": 0, "t1": 25}]}
         good = {"cuts": [{"src": 0, "t0": 0, "t1": 12}, {"src": 0, "t0": 40, "t1": 52}]}
         calls = []
@@ -49,7 +42,7 @@ class PlanFlow(unittest.TestCase):
         self.assertEqual(meta["cost"], 1.5)  # 같은 대화면 claude -p가 준 누적 비용 그대로
 
     def test_new_session_adds_cost_and_keeps_better(self):
-        cfg = rhythm_cfg(self.w)
+        cfg = cfg_for("roblox_ko", self.w)
         bad = {"cuts": [{"src": 0, "t0": 0, "t1": 25}]}
         worse = {"cuts": [{"src": 0, "t0": 0, "t1": 50}]}  # 길이까지 어김 → 처음 것을 유지
 
@@ -64,7 +57,7 @@ class PlanFlow(unittest.TestCase):
         self.assertEqual(meta["cost"], 1.7)
 
     def test_failed_retry_keeps_first(self):
-        cfg = rhythm_cfg(self.w)
+        cfg = cfg_for("roblox_ko", self.w)
         bad = {"cuts": [{"src": 0, "t0": 0, "t1": 25}]}
         with mock.patch.object(presets.ai, "ask", side_effect=RuntimeError("boom")):
             plan, meta = presets.after_plan(cfg, bad, {"cost": 1.0, "session": "s1"}, "PROMPT", self.w / "plan", [100.0])
@@ -76,7 +69,7 @@ class PlanFlow(unittest.TestCase):
         self.assertNotIn("checks", plan)
 
     def test_manual_format_outranks_a_better_length_match(self):
-        cfg = {**cfg_for("roblox_en", self.w), "preset": "roblox_en", "editing_format": "moment"}
+        cfg = {**cfg_for("roblox_en", self.w), "editing_format": "moment"}
         other = {"format": "intro", "cuts": [{"src": 0, "t0": 0, "t1": 23}]}
         chosen = {"format": "moment", "cuts": [{"src": 0, "t0": 0, "t1": 8}]}
         meta = {"cost": 1.0, "session": "s"}
@@ -89,15 +82,6 @@ class PlanFlow(unittest.TestCase):
             result, _ = presets.after_plan(cfg, chosen, meta, "P", self.w / "plan", [100.0])
         self.assertEqual(result["format"], "moment")
 
-    def test_korean_automatic_plan_uses_shared_format(self):
-        cfg = {**cfg_for("roblox_ko", self.w), "preset": "roblox_ko"}
-        old_format = {"format": "showcase", "cuts": [{"src": 0, "t0": 0, "t1": 23}]}
-        repaired = {**old_format, "format": "moment"}
-        meta = {"cost": 0, "session": "s"}
-        with mock.patch.object(presets, "retry_ask", return_value=(repaired, meta)) as retry:
-            result, _ = presets.after_plan(cfg, old_format, meta, "P", self.w / "plan", [100.0])
-        retry.assert_called_once()
-        self.assertEqual(result["format"], "moment")
 
 class SubsFlow(unittest.TestCase):
     def setUp(self):
@@ -125,21 +109,6 @@ class SubsFlow(unittest.TestCase):
         with mock.patch.object(presets.ai, "ask", side_effect=AssertionError("should not be called")):
             subs, _ = presets.after_subs(cfg, data, {"cost": 0.5}, "PROMPT", self.w / "subs")
         self.assertNotIn("checks", subs)
-
-    def test_korean_sparse_formats_preserve_intentional_gaps(self):
-        cfg = {**cfg_for("roblox_ko", self.w), "preset": "roblox_ko"}
-        for editing_format, captions in (
-            ("moment", []),
-            ("note", [{"t0": 0, "t1": 3, "text": "새 맵 열었어요", "role": "body"},
-                      {"t0": 3.5, "t1": 6, "text": "같이 해봐요", "role": "body"}]),
-        ):
-            with self.subTest(editing_format=editing_format):
-                data = {"format": editing_format, "subs": captions}
-                with mock.patch.object(presets.ai, "ask") as ask:
-                    result, _ = presets.after_subs(cfg, data, {"cost": 0}, "P", self.w / "subs")
-                self.assertEqual(result, data)
-                ask.assert_not_called()
-        self.assertEqual(captions[0]["t1"], 3)
 
 
 if __name__ == "__main__":

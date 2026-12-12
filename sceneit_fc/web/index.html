@@ -1134,18 +1134,13 @@ function presetOptions() {
   const p = PRESETS.find((x) => x.name === $("fpreset").value);
   if (!p) return;
   const formats = Object.entries(p.formats || {});
-  const selected = $("fformat").value;
-  const keepOptions = !$("formatOption").hidden && formats.length > 0;
   $("formatOption").hidden = $("fformat").disabled = !formats.length;
   $("fformat").innerHTML = '<option value="auto">자동 (AI가 고름)</option>' +
     formats.map(([key, format]) => `<option value="${esc(key)}">${esc(format.label)}</option>`).join("");
-  $("fformat").value = p.formats?.[selected] ? selected : "auto";
   $("flayout").querySelector('[value="fit"]').textContent =
     p.frame === "black" ? "가운데 + 검은 여백" : "가운데 + 흐린 배경";
-  if (!keepOptions && p.cut) $("fcut").value = p.cut;
-  const nextLength = p.formats?.[$("fformat").value]?.length || p.length || "15~30";
-  if (!keepOptions || !$("flen").value.trim() || $("flen").value === formatDefaultLength) $("flen").value = nextLength;
-  formatDefaultLength = nextLength;
+  if (p.cut) $("fcut").value = p.cut;
+  formatDefaultLength = $("flen").value = p.length || "15~30";
 }
 
 $("fformat").onchange = () => {
