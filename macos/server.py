@@ -26,6 +26,8 @@ def main():
         subprocess.run([fc.binary(), '--version'], capture_output=True, check=True)
         assert app.FC_WEB.joinpath('index.html').is_file(), 'FilmCraft web editor is missing'
         assert app.WEB.joinpath('index.html').is_file(), 'Sceneit web editor is missing'
+        assert app.WEB.joinpath('examples/en.jpg').is_file(), 'Preset preview is missing'
+        assert run.PKG.joinpath('prompts/edit_ko.txt').is_file(), 'Quick edit prompt is missing'
         assert run.PKG.joinpath('prompts/plan.txt').is_file(), 'AI prompts are missing'
         assert run.PKG.joinpath('presets/roblox_ko/preset.json').is_file(), 'Presets are missing'
         assert fc.font_template().is_file(), 'Font bundle is missing'

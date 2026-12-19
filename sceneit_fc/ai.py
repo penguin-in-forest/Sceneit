@@ -168,7 +168,7 @@ def _claude(prompt, cwd, model, tries, resume):
     raise RuntimeError("Claude 응답을 읽지 못했어요. 다시 요청해 주세요.")
 
 
-def _codex(prompt, cwd, model, effort=None):
+def _codex(prompt, cwd, model, effort=None, output_schema=None):
     binary = cli_path("codex")
     if not binary:
         raise RuntimeError("Codex가 설치되지 않았어요. GPT 연결 화면에서 설치해 주세요.")
@@ -178,6 +178,10 @@ def _codex(prompt, cwd, model, effort=None):
         cmd = [binary, "exec", "--ignore-user-config", "--ephemeral", "--sandbox", "read-only",
                "--skip-git-repo-check", "-c", "features.shell_tool=false", "-c", "features.apps=false",
                "-c", 'web_search="disabled"', "-c", "mcp_servers={}", "--output-last-message", str(out)]
+        if output_schema is not None:
+            schema = Path(temp) / "schema.json"
+            schema.write_text(json.dumps(output_schema, ensure_ascii=False), encoding="utf-8")
+            cmd += ["--output-schema", str(schema)]
         if model:
             cmd += ["--model", model]
         if effort:
@@ -274,8 +278,10 @@ def _api(prompt, cwd, vendor, model):
         raise RuntimeError(f"{label} API 응답을 읽지 못했어요. 다시 요청해 주세요.") from None
 
 
-def ask(prompt, cwd, model, tries=3, resume=None, effort=None):
+def ask(prompt, cwd, model, tries=3, resume=None, effort=None, output_schema=None):
     provider, _, name = model.partition(":")
+    if output_schema is not None and provider != "codex":
+        raise ValueError("이 출력 형식은 Codex 연결에서만 사용할 수 있어요.")
     if effort and (provider != "codex" or effort not in ("low", "medium", "high", "xhigh")):
         raise RuntimeError("선택한 모델에서 지원하는 추론 수준을 확인해 주세요.")
     if provider not in ("codex", *API_VENDORS):
@@ -283,7 +289,7 @@ def ask(prompt, cwd, model, tries=3, resume=None, effort=None):
     started = time.monotonic()
     usage = {}
     if provider == "codex":
-        data = _codex(prompt, cwd, name, effort=effort)
+        data = _codex(prompt, cwd, name, effort=effort, output_schema=output_schema)
     else:
         data, usage = _api(prompt, cwd, provider, name)
     return data, {"cost": 0, "seconds": time.monotonic() - started, "session": None,

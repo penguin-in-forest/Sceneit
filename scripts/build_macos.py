@@ -102,7 +102,7 @@ def build(folder, output):
         '-o', executable / 'Sceneit', '-target', platform.machine() + '-apple-macos14.0', '-framework', 'Cocoa')
     info = {'CFBundleName': 'Sceneit', 'CFBundleDisplayName': 'Sceneit', 'CFBundleExecutable': 'Sceneit',
             'CFBundleIdentifier': 'io.sceneit.editor', 'CFBundlePackageType': 'APPL',
-            'CFBundleShortVersionString': '0.1.0', 'CFBundleVersion': '1',
+            'CFBundleShortVersionString': '0.1.0', 'CFBundleVersion': '5',
             'LSMinimumSystemVersion': '14.0', 'NSHighResolutionCapable': True}
     with (contents / 'Info.plist').open('wb') as f:
         plistlib.dump(info, f)

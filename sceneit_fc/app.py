@@ -20,13 +20,14 @@ from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import caption_positions, connections, demo, fc, follow, looks, presets, preview as preview_cache, run, timeline
+from . import caption_positions, connections, demo, fc, follow, looks, presets, preview as preview_cache, run, timeline, voiceover
 
 WEB = run.PKG / "web"
 FC_WEB = run.ROOT / "bin" / "filmcraft-web"  # FilmCraft 웹 빌드(왼쪽 편집 화면). scripts/get_filmcraft.py 가 받는다
 mimetypes.add_type("application/wasm", ".wasm")
 app = FastAPI()
 app.include_router(connections.router)
+app.mount("/examples", StaticFiles(directory=WEB / "examples"), name="examples")
 
 
 @app.middleware("http")
@@ -37,7 +38,9 @@ async def local_requests(request: Request, call_next):
     origin = request.headers.get("origin")
     if request.method not in {"GET", "HEAD"} and origin and origin != str(request.base_url).rstrip("/"):
         return Response(status_code=403)
-    if request.url.path.startswith("/api/connections/") and request.method == "POST":
+    if request.url.path.endswith("/narration") and origin and origin != str(request.base_url).rstrip("/"):
+        return Response(status_code=403)
+    if request.method == "POST" and (request.url.path.startswith("/api/connections/") or request.url.path.endswith("/narration")):
         if request.headers.get("content-type", "").split(";")[0] != "application/json":
             return Response(status_code=415)
     return await call_next(request)
@@ -73,7 +76,11 @@ def post(name, role, text, **extra):
     with LOCK:
         msgs = chat(name)
         msgs.append({"role": role, "text": text, "t": time.time(), **extra})
-        (pdir(name) / "chat.json").write_text(json.dumps(msgs, ensure_ascii=False, indent=1), encoding="utf-8")
+        path = pdir(name) / "chat.json"
+        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+            temp = Path(folder) / path.name
+            temp.write_text(json.dumps(msgs, ensure_ascii=False, indent=1), encoding="utf-8")
+            temp.replace(path)
 
 
 def set_stage(name, stage, bump=False):
@@ -93,12 +100,19 @@ def start(name, fn, *args):
     with LOCK:
         if name in JOBS:
             raise HTTPException(409, "아직 작업 중이에요")
-        JOBS[name] = {"progress": "준비 중", "since": time.time()}
+        # 저장된 단계는 작업 성공 시에만 바꾸고, 진행 표시만 먼저 갱신한다.
+        step = {job_cut: "cut", job_subs: "subs", job_render: "render", job_narrate: "subs"}.get(fn)
+        JOBS[name] = {"progress": "준비 중", "since": time.time(), "step": step}
 
     def work():
         try:
             fn(name, *args)
-        except Exception as e:
+        except (Exception, SystemExit) as e:
+            if fn is job_narrate:
+                # Never put provider errors, submitted text or credentials into a project.
+                message = str(e) if isinstance(e, voiceover.VoiceError) else "내레이션을 만들지 못했어요. API 키와 잔여 사용량, 자막 내용을 확인해 주세요."
+                post(name, "error", message)
+                return
             traceback.print_exc()
             if fn is job_render:
                 post(name, "error", f"MP4 저장에 실패했어요. 저장된 컷과 자막으로 다시 시도할 수 있어요. ({e})", kind="render_failed")
@@ -135,7 +149,34 @@ def make_proxies(name, box):
         box.append(e)
 
 
-def job_cut(name, feedback=None):
+def try_quick(name):
+    """Attempt once on an empty project. Keep source analysis for ordinary editing."""
+    before = run.load(name)
+    root = run.wdir(before)
+    generated = [root / f for f in ("plan.json", "subs.json", "caption.txt", "edit.fcproj")]
+    if before.get("rev") or any(p.exists() for p in [*generated, root / "final.mp4"]):
+        raise RuntimeError("기존 편집을 보호하려면 새 프로젝트에서 시작하세요.")
+    try:
+        progress(name, "AI가 컷과 자막을 함께 만드는 중")
+        _, subs = run.cmd_quick(run.load(name))
+        progress(name, "FilmCraft 타임라인에 올리는 중")
+        run.cmd_build(run.load(name))
+        if not run.project_file(before).is_file():
+            raise RuntimeError("편집 프로젝트가 없어요.")
+    except (Exception, SystemExit):
+        # Only remove new outputs of this attempt, never a saved timeline.
+        for path in generated:
+            path.unlink(missing_ok=True)
+        run.save(before)
+        progress(name, "기본 방식으로 컷을 다시 고르는 중")
+        post(name, "note", "빠른 편집을 완료하지 못해 기본 방식으로 전환했어요. 컷을 확인한 뒤 자막을 만들 수 있어요.", kind="quick_fallback")
+        return False
+    cfg = set_stage(name, "subs", bump=True)
+    post_subs(name, cfg, subs, "edit")
+    return True
+
+
+def job_cut(name, feedback=None, quick=False):
     # 편집 화면용 프록시는 Claude가 컷을 고르는 동안 옆에서 만든다
     box, proxy = [], None
     if proxies_missing(name):
@@ -144,13 +185,18 @@ def job_cut(name, feedback=None):
     if not (run.WORK / name / "plan" / "index.json").exists():
         progress(name, "원본에서 0.5초마다 화면을 뽑는 중")
         run.cmd_prep(run.load(name))
-    progress(name, "의견 반영해서 컷 고치는 중" if feedback else "AI가 원본을 보고 쓸 구간을 고르는 중")
-    plan = run.cmd_plan(run.load(name), feedback)
+    if not quick:
+        progress(name, "의견 반영해서 컷 고치는 중" if feedback else "AI가 원본을 보고 쓸 구간을 고르는 중")
+        plan = run.cmd_plan(run.load(name), feedback)
     if proxy:
         progress(name, "편집 화면용 가벼운 영상(프록시) 만드는 중")
         proxy.join()
         if box:
             post(name, "note", f"편집 화면용 프록시를 만들지 못했어요. 편집 화면이 느릴 수 있어요. ({box[0]})")
+    if quick:
+        if try_quick(name):
+            return
+        plan = run.cmd_plan(run.load(name))
     progress(name, "FilmCraft 타임라인에 올리는 중")
     run.cmd_cut(run.load(name))
     cfg = set_stage(name, "cut", bump=True)
@@ -162,10 +208,15 @@ def job_cut(name, feedback=None):
 def job_subs(name, feedback=None):
     progress(name, "의견 반영해서 자막 고치는 중" if feedback else "AI가 완성본을 보고 자막 쓰는 중")
     subs = run.cmd_subs(run.load(name), feedback)
+    voiceover.clear(run.load(name))
     cfg = set_stage(name, "subs", bump=True)
+    post_subs(name, cfg, subs, "subs")
+
+
+def post_subs(name, cfg, subs, step):
     items = [{k: s.get(k) for k in ("t0", "t1", "text", "role")} for s in subs["subs"]]
     text = subs.get("reply") or f"자막 {len(items)}개를 넣었어요."
-    data = {"subs": items, "checks": subs.get("checks"), "caption": subs.get("caption"), **spent(cfg, "subs")}
+    data = {"subs": items, "checks": subs.get("checks"), "caption": subs.get("caption"), **spent(cfg, step)}
     post(name, "ai", text, kind="subs", data=data)
 
 
@@ -181,6 +232,58 @@ def job_render(name):
     run.cmd_render(run.load(name))
     set_stage(name, "done")
     post(name, "ai", "완성했어요. 아래에서 보고 받을 수 있어요. 더 고칠 게 있으면 말해 주세요.", kind="done")
+
+
+def job_narrate(name, voice, api_key, version):
+    cfg = run.load(name)
+    if cfg.get("stage") != "subs" or preview_cache.revision(cfg) != version:
+        post(name, "error", "화면을 다시 열고 현재 편집 내용을 확인해 주세요.")
+        return
+    progress(name, "내레이션을 만드는 중")
+    result = voiceover.apply(cfg, voice, api_key=api_key, version=version)
+    set_stage(name, "subs", bump=True)
+    post(name, "note", "내레이션을 추가했어요. 미리보기에서 소리를 확인하고 MP4로 저장해 주세요.", kind="narrated")
+    if result.get("dropped"):
+        post(name, "note", "영상 끝에 맞지 않는 음성은 제외했어요.")
+
+
+@app.get("/api/projects/{name}/narration")
+def narration_options(name: str):
+    follow_project(name)
+    return voiceover.options(cfg_of(name))
+
+
+@app.post("/api/projects/{name}/narration")
+async def add_narration(name: str, request: Request):
+    # Parse manually so validation errors cannot echo credentials.
+    try:
+        payload = await request.body()
+        body = json.loads(payload) if len(payload) <= 8192 else None
+    except (ValueError, RecursionError):
+        body = None
+    if not isinstance(body, dict):
+        raise HTTPException(400, "내레이션 설정을 확인해 주세요.")
+    opts = narration_options(name)
+    version = body.get("version")
+    if not version or version != opts.get("version"):
+        raise HTTPException(409, "화면을 다시 열고 현재 편집 내용을 확인해 주세요.")
+    choice = next((v for v in opts["voices"] if v["id"] == body.get("voice")), None)
+    if not opts["available"] or not choice:
+        raise HTTPException(400, opts.get("reason") or "내레이션 설정을 확인해 주세요.")
+    key = body.get("api_key", "")
+    if (not isinstance(key, str) or len(key) > 4096 or any(not 33 <= ord(c) <= 126 for c in key)
+            or not (key or choice["configured"])):
+        raise HTTPException(400, "이 목소리에 사용할 API 키를 입력해 주세요.")
+    start(name, job_narrate, choice["id"], key or None, version)
+    return state(name)
+
+
+@app.get("/api/projects/{name}/voice-file/{fname}")
+def voice_file(name: str, fname: str):
+    for path in voiceover.files(cfg_of(name)):
+        if path.name == fname:
+            return FileResponse(path, headers={"Cache-Control": "private, no-store"})
+    raise HTTPException(404, "내레이션 파일이 없어요.")
 
 
 class FollowRequest(BaseModel):
@@ -317,11 +420,13 @@ def state(name):
         "preview_version": preview_version,
         "ready": {"cut": bool(preview_version), "subs": (d / "subs.json").exists(), "preview": bool(preview_version)},
         "busy": job is not None,
+        "active_step": job and job.get("step"),
         "progress": job and job["progress"],
         "since": job and job["since"],
         "fc": fc.available(),
         "fc_web": FC_WEB.exists(),
         "videos": [Path(v).name for v in cfg["videos"]],
+        "voice_files": [p.name for p in voiceover.files(cfg)],
         "proxies": [p.name if p.exists() else None for p in run.proxy_paths(cfg)],
         "chat": chat(name),
     }
@@ -408,6 +513,9 @@ def create(body: dict):
         if legacy["provider"] == "api":
             chosen = connections.selection({**legacy, "effort": chosen["effort"]})
             connections.require_ready({"model": model})
+    quick = body.get("quick_edit") is True
+    if quick and not run.quick_supported({"preset": preset, "model": model}):
+        raise HTTPException(400, "빠른 편집에는 한국어 로블록스 프리셋과 Codex 연결이 필요해요.")
     a = SimpleNamespace(
         name=name,
         video=[str(f) for f in files],
@@ -431,7 +539,10 @@ def create(body: dict):
     run.save(cfg)
     names = ", ".join(f.name for f in files)
     post(name, "user", situation, kind="start", data={"files": names, "cut": cfg["cut"], "layout": cfg["layout"], "length": cfg["length"], "preset": cfg.get("preset"), "frame": cfg.get("frame")})
-    start(name, job_cut)
+    if quick:
+        start(name, job_cut, None, True)
+    else:
+        start(name, job_cut)
     return state(name)
 
 
@@ -572,6 +683,7 @@ async def put_fcproj(name: str, request: Request):
         raise HTTPException(400, "시퀀스가 없는 프로젝트라 저장하지 않았어요")
     real = {Path(v).name: v for v in cfg["videos"]}
     real.update({p.name: str(p) for p in run.proxy_paths(cfg)})
+    real.update({p.name: str(p) for p in voiceover.files(cfg)})
     for item in doc.get("project", {}).get("items", {}).values():
         m = (item.get("kind") or {}).get("Media") or {}
         for f in ((m.get("media") or {}).get("File"), (m.get("proxy") or {}).get("File")):
