@@ -65,7 +65,7 @@ def clamp(cuts, durations):
         if not 0 <= src < len(durations):
             continue
         dur = durations[src]
-        t0, t1 = float(c["t0"]), float(c["t1"])
+        t0, t1 = max(0.0, float(c["t0"])), float(c["t1"])
         if t1 > dur:
             length = t1 - t0
             t1 = dur

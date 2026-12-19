@@ -6,3 +6,12 @@ work/
 *.mov
 *.MOV
 !sceneit_fc/assets/demo/wakppu.mp4
+
+# OS·편집기
+.DS_Store
+.idea/
+.vscode/
+
+# API 키 같은 비밀값
+.env
+.env.*

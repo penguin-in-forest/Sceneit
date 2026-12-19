@@ -8,6 +8,7 @@
 [![macOS 14+ · Apple Silicon](https://img.shields.io/badge/macOS-14%2B%20·%20Apple%20Silicon-black?logo=apple)](#download-for-mac)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](#run-from-source)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Tests](https://github.com/penguin-in-forest/Sceneit/actions/workflows/tests.yml/badge.svg)](https://github.com/penguin-in-forest/Sceneit/actions/workflows/tests.yml)
 
 [**Download for Mac**](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.4/Sceneit-macos-arm64.zip) · [User guide (PDF, Korean)](docs/Sceneit-Guide-KO.pdf) · [한국어](README.ko.md) · [Instagram](https://www.instagram.com/sceneit.shorts/) · [Benchmark](docs/benchmark.md)
 
@@ -175,7 +176,7 @@ tests/               # unittest suite
 ## Contributing & feedback
 
 - [Report a bug or share editing feedback](https://github.com/penguin-in-forest/Sceneit/issues). Include your OS, the step you reached, and any error message.
-- [Contributing and local tests (Korean)](CONTRIBUTING.md): run the suite with `.venv/bin/python -m unittest discover -s tests`
+- [Contributing and local tests](CONTRIBUTING.en.md) ([한국어](CONTRIBUTING.md)): run the suite with `.venv/bin/python -m unittest discover -s tests`
 
 ## License
 

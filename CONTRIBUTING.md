@@ -1,5 +1,7 @@
 # Sceneit 기여 안내
 
+[English](CONTRIBUTING.en.md)
+
 ## 문제를 재현할 수 있게 알려주기
 
 [GitHub Issues](https://github.com/penguin-in-forest/Sceneit/issues)에서 먼저 같은 문제가 있는지 찾아보세요. 새 이슈에는 다음 내용을 적어 주세요.
