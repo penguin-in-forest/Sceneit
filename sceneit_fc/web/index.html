@@ -81,15 +81,12 @@ textarea:focus, input:focus, select:focus { outline: none; border-color: var(--a
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .look-hint { grid-column: 1 / -1; margin: 0; color: var(--dim); font-size: 12.5px; }
 .look-hint:empty { display: none; }
-.drop { background: transparent; border: 1.5px dashed var(--line); border-radius: 10px; padding: 18px 12px; text-align: center; color: var(--dim); cursor: pointer; }
-.drop.over { border-color: var(--accent); color: var(--text); }
-.files { margin-top: 6px; font-size: 12px; color: var(--text); }
+
 .form .btn.primary { height: 38px; justify-content: center; }
 #fmsg.bad { color: var(--err); }
 video.result { display: block; width: 100%; max-height: 360px; border-radius: 8px; margin-top: 8px; background: #000; }
-#followDialog { width: min(440px, 95vw); max-height: 93vh; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-#followDialog h2 { margin: 0; }
-#followDialog::backdrop { background: #0009; }
+dialog { width: min(440px, 95vw); max-height: 93vh; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+dialog::backdrop { background: #0009; }
 #pickTarget { position: relative; align-self: center; width: min(100%, 22vh); aspect-ratio: 9 / 16; padding: 0; background: black; border: 0; cursor: crosshair; }
 #pickTarget img { display: block; width: 100%; height: 100%; }
 #pickMark { position: absolute; width: 16px; height: 16px; transform: translate(-50%, -50%); border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 2px #111; pointer-events: none; }
@@ -108,7 +105,7 @@ body { display: flex; flex-direction: column; }
 .editbar { min-height: 44px; background: var(--bg); }
 #viewTitle { color: var(--dim); font-size: 13px; }
 .form label, .look-hint { color: #b7bdc7; }
-.form .drop { display: grid; gap: 3px; min-height: 74px; background: var(--bg); }
+
 .extra { border-block: 1px solid var(--line); padding-block: 12px; }
 .extra summary { cursor: pointer; }
 .extra[open] > :not(summary) { margin-top: 12px; }
@@ -136,8 +133,90 @@ body { display: flex; flex-direction: column; }
 #menuError { padding: 6px 10px; }
 .model-chip { max-width: min(48vw, 350px); text-overflow: ellipsis; overflow: hidden; }
 button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#sampleBtn { align-self: flex-start; }
+
 @media(max-width:860px) { .app { grid-template-columns: 1fr; grid-template-rows: minmax(0,45fr) minmax(0,55fr); } .mainbar { gap: 5px; padding-inline: 8px; } #proj { min-width: 0; } }
+.start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px;
+  background: radial-gradient(ellipse at 50% 42%, #1c2130, #101115 72%); overflow: auto; }
+.drop { padding: clamp(28px, 6vh, 72px) 32px 32px; width: min(42vw, 520px); display: grid;
+  justify-items: center; gap: 8px; border: 1px dashed #49516a; border-radius: 20px; color: var(--dim); cursor: pointer; background: #1b1e2744; }
+.drop:hover, .drop.over { border-color: var(--accent); background: #7c9cff0b; }
+.drop strong { font-size: 22px; letter-spacing: -.04em; color: var(--text); }
+.drop .btn { margin-top: 12px; height: 40px; padding-inline: 22px; border-radius: 10px; }
+.stills { display: flex; justify-content: center; margin: 0 0 22px; }
+.stills img { height: clamp(86px, 16vh, 160px); border-radius: 10px; box-shadow: 0 5px 22px #0008; border: 2px solid #ffffff30; }
+.stills img:first-child { transform: rotate(-12deg) translateY(8px); margin-right: -26px; }
+.stills img:nth-child(2) { z-index: 1; }
+.stills img:last-child { transform: rotate(12deg) translateY(8px); margin-left: -26px; }
+#sampleBtn { background: none; border: none; color: #b2c4ff; cursor: pointer; padding: 6px; }
+#sampleBtn:hover { text-decoration: underline; }
+#sourceBar { flex: none; }
+#files { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#form { padding: 0; overflow: hidden; gap: 0; }
+.fields { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 15px; }
+.form h2 { font-size: 18px; }
+.form label, .form legend, .extra summary { font-size: 13px; font-weight: 600; color: var(--text); }
+.form textarea, .form select, .form input { font-weight: 400; font-size: 14px; }
+.form textarea { height: 62px; }
+.form select { height: 36px; }
+.form ::placeholder { color: var(--dim); }
+.form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.form legend { padding: 0; margin-bottom: 6px; }
+#presetChoices { display: flex; flex-wrap: wrap; padding: 3px; background: var(--bg); border-radius: 10px; gap: 3px; }
+#presetChoices label { flex: 1 0 27%; min-width: 0; position: relative; }
+#presetChoices input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+#presetChoices span { padding: 7px 4px; color: #b7bdc7; text-align: center; border-radius: 7px; overflow-wrap: anywhere; }
+#presetChoices :checked + span { color: #cddaff; background: #293861; }
+#presetChoices :focus-visible + span, .drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#presetHint { margin-top: 6px; }
+#quickOption label { flex-direction: row; width: fit-content; align-items: center; gap: 8px; cursor: pointer; }
+#quickEdit { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+#quickEdit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#quickOption p { margin: 4px 0 0 24px; }
+.style-row { display: grid; grid-template-columns: 1fr 43%; gap: 12px; align-items: center; }
+.style-row label { min-width: 0; }
+#styleImage { width: 100%; border-radius: 8px; }
+.look-hint { word-break: keep-all; font-weight: 400; }
+.extra { border-bottom: 0; }
+.extra summary { display: flex; gap: 8px; align-items: center; list-style: none; }
+.extra summary::-webkit-details-marker { display: none; }
+.extra summary::after { content: "⌄"; color: var(--dim); }
+.extra[open] summary::after { transform: rotate(180deg); }
+#settingsSummary { margin-left: auto; font-size: 12px; color: var(--dim); font-weight: 400; }
+.start-actions { padding: 14px 20px 17px; border-top: 1px solid var(--line); }
+.start-actions .btn { width: 100%; height: 42px; justify-content: center; }
+#fmsg:not(:empty) { margin-bottom: 8px; }
+#actions:has([data-act=narration]) { display: grid; grid-template-columns: auto minmax(0,1fr); }
+#actions:has([data-act=narration]) button { justify-content: center; white-space: normal; height: auto; min-height: 34px; }
+dialog .form { padding: 4px; }
+dialog .actions { padding: 4px 0 0; justify-content: flex-end; align-items: center; }
+#voiceFields { display: grid; gap: 12px; }
+#voiceText { margin: 4px 0 0; padding: 10px 12px; background: var(--bg); border-radius: 8px; overflow: auto;
+  max-height: 24vh; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+#voiceStatus:empty { display: none; }
+#voiceStatus.bad { color: var(--err); }
+.step { color: #adb3bf; }
+.step.past { background: #223530; color: #9ddfc4; }
+.step.past::before { content: "✓ "; }
+@media (max-height: 565px), (max-width: 860px) {
+  .stills { display: none; }
+  .drop { padding: 18px; width: min(80vw, 420px); gap: 3px; }
+  .drop strong { font-size: 18px; }
+  .start { gap: 6px; align-content: safe center; }
+  .fields { padding: 12px 16px; gap: 12px; }
+  .start-actions { padding: 10px 16px; }
+}
+@media (max-width: 860px) {
+  .app:has(#start:not([hidden])) { grid-template-rows: min(205px, 34vh) minmax(0,1fr); }
+  .chat { min-width: 0; }
+}
+@media (max-width: 600px) {
+  .mainbar { flex-wrap: wrap; height: auto; padding-block: 7px; }
+  .mainbar .spacer { display: none; }
+  #proj { flex: 1 1 32%; }
+  #topConnect { margin-left: auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .mainbar .btn { font-size: 12px; padding-inline: 6px; }
+  .steps { padding: 6px; }
+}
 </style>
 </head>
 <body>
@@ -147,7 +226,7 @@ button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px
   <button class="btn" id="newBtn" type="button">+ 새 프로젝트</button>
   <span class="spacer"></span>
   <button class="btn" id="langBtn" type="button" data-i18n="off"></button>
-  <button class="btn model-chip" id="topConnect" type="button" popovertarget="modelMenu" aria-haspopup="dialog" aria-controls="modelMenu">모델 선택 ▾</button>
+  <button class="btn model-chip" id="topConnect" type="button" popovertarget="modelMenu" aria-haspopup="dialog" aria-controls="modelMenu">AI 연결 ▾</button>
 </header>
 <div id="offline" role="status" hidden>Sceneit 앱에 연결할 수 없어요. Mac에서 Sceneit을 열고 ‘편집 화면 열기’를 눌러 주세요.</div>
 <div class="app">
@@ -160,7 +239,23 @@ button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px
       <button class="btn" id="proxyfc" type="button" hidden>재생 최적화</button>
       <button class="btn" id="savefc" type="button" hidden>편집 저장</button>
     </div>
+    <div class="bar" id="sourceBar" hidden>
+      <span id="files" data-i18n="off"></span><span class="spacer"></span>
+      <button class="btn" id="replaceSource" type="button">영상 변경</button>
+      <button class="btn" id="clearSource" type="button">제거</button>
+    </div>
     <div class="view">
+      <div class="start" id="start" hidden>
+        <button class="drop" id="drop" type="button">
+          <span class="stills" aria-hidden="true">
+            <img src="/examples/pad.jpg" alt=""><img src="/examples/jelly.jpg" alt=""><img src="/examples/bubbles.jpg" alt="">
+          </span>
+          <strong>원본 영상을 놓아 주세요</strong>
+          <span>영상 여러 개를 한 번에 선택할 수 있어요.</span>
+          <span class="btn primary">영상 선택</span>
+        </button>
+        <button id="sampleBtn" type="button">로그인 없이 샘플 편집해 보기</button>
+      </div>
       <iframe class="fc" id="fc" title="FilmCraft 편집 화면" hidden></iframe>
       <video class="prev" id="prev" controls playsinline preload="metadata" hidden></video>
       <div id="captionEditor" class="caption-editor" aria-label="자막 위치 편집" hidden>
@@ -174,44 +269,53 @@ button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px
   </section>
 
   <aside class="chat">
-    <div class="steps" id="steps">
+    <div class="steps" id="steps" role="group" aria-label="편집 단계">
       <div class="step">1 컷 편집</div>
       <div class="step">2 자막</div>
-      <div class="step">3 완성</div>
+      <div class="step" id="exportStep">3 MP4 저장</div>
     </div>
 
     <form class="form" id="form" hidden>
-      <h2>새 프로젝트</h2>
-      <button class="btn" id="sampleBtn" type="button">로그인 없이 샘플 편집해 보기</button>
-      <button class="drop" id="drop" type="button">원본 영상을 끌어다 놓거나 눌러서 고르세요<span class="files" id="files" data-i18n="off"></span></button>
-      <input type="file" id="file" accept="video/*,.mov,.mp4,.m4v" multiple hidden>
-      <label>이름<input type="text" id="fname" placeholder="예: 한강 자전거"></label>
-      <label>상황 한 줄<textarea id="fsit" placeholder="주말에 친구들과 한강에서 자전거를 탔다 (자막 문구를 직접 적어도 돼요)"></textarea></label>
-      <details class="extra"><summary>편집 옵션</summary>
-      <div class="two">
-        <label>프리셋
-          <select id="fpreset"><option value="">기본</option></select>
+      <div class="fields">
+        <h2>새 프로젝트</h2>
+        <input type="file" id="file" accept="video/*,.mov,.mp4,.m4v" multiple hidden>
+        <fieldset aria-describedby="presetHint">
+          <legend>쇼츠 프리셋</legend>
+          <div id="presetChoices"></div>
+          <p id="presetHint" class="look-hint" aria-live="polite"></p>
+        </fieldset>
+        <label id="formatOption" hidden>편집 형식
+          <select id="fformat" disabled><option value="auto">자동 (AI가 고름)</option></select>
         </label>
-        <label>자막 스타일
-          <select id="flook" aria-describedby="lookHint"><option value="auto">자동 (AI가 고름)</option></select>
-        </label>
-        <p id="lookHint" class="look-hint" aria-live="polite"></p>
+        <div id="quickOption" hidden>
+          <label><input type="checkbox" id="quickEdit" disabled autocomplete="off" aria-describedby="quickHint">빠른 편집</label>
+          <p class="look-hint" id="quickHint">컷과 자막을 한 번에 만들어요. 실패하면 기본 방식으로 전환해 컷부터 확인하며, AI 사용량이 추가될 수 있어요.</p>
+        </div>
+        <label>프로젝트 이름<input type="text" id="fname" placeholder="영상 파일 이름으로 자동 입력"></label>
+        <label>상황 한 줄<textarea id="fsit" placeholder="예) 친구랑 발판을 밟았는데 갑자기 하늘로 날아갔어"></textarea></label>
+        <div class="style-row">
+          <label>자막 스타일
+            <select id="flook" aria-describedby="lookHint"><option value="auto">자동 (AI가 고름)</option></select>
+          </label>
+          <img id="styleImage" alt="본문 자막 예시" src="/examples/cute.jpg">
+          <p id="lookHint" class="look-hint" aria-live="polite"></p>
+        </div>
+        <details class="extra"><summary>세부 설정<span id="settingsSummary"></span></summary>
+          <div class="two">
+            <label>컷 방식
+              <select id="fcut"><option value="minimal">원본 흐름 유지</option><option value="paced">짧은 컷으로 재구성</option></select>
+            </label>
+            <label>화면
+              <select id="flayout"><option value="auto">자동</option><option value="cover">세로로 꽉 채움</option><option value="fit">가운데 + 흐린 배경</option></select>
+            </label>
+          </div>
+          <label>목표 길이(초)<input type="text" id="flen" value="15~30"></label>
+        </details>
       </div>
-      <label id="formatOption" hidden>편집 형식
-        <select id="fformat" disabled><option value="auto">자동 (AI가 고름)</option></select>
-      </label>
-      <div class="two">
-        <label>컷 방식
-          <select id="fcut"><option value="minimal">원본 흐름 유지</option><option value="paced">짧은 컷으로 재구성</option></select>
-        </label>
-        <label>화면
-          <select id="flayout"><option value="auto">자동</option><option value="cover">세로로 꽉 채움</option><option value="fit">가운데 + 흐린 배경</option></select>
-        </label>
+      <div class="start-actions">
+        <div class="meta" id="fmsg" role="status"></div>
+        <button class="btn primary" id="go" type="submit">AI 연결하기</button>
       </div>
-      <label>목표 길이(초)<input type="text" id="flen" value="15~30"></label>
-      </details>
-      <button class="btn primary" id="go" type="submit">시작</button>
-      <div class="meta" id="fmsg"></div>
     </form>
 
     <div class="log" id="log" hidden></div>
@@ -243,6 +347,30 @@ button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px
     </div>
   </div>
 </section>
+
+<dialog id="voiceDialog" aria-labelledby="voiceTitle">
+  <form class="form" id="voiceForm" autocomplete="off">
+    <h2 id="voiceTitle">내레이션</h2>
+    <div id="voiceFields" hidden>
+      <div>
+        <span class="look-hint" id="voiceTextLabel">읽을 대본</span>
+        <p id="voiceText" data-i18n="off" tabindex="0" aria-labelledby="voiceTextLabel" dir="auto"></p>
+      </div>
+      <label>목소리<select id="voiceSelect"></select></label>
+      <label id="voiceKeyLabel" hidden>
+        <span id="voiceKeyName"></span>
+        <input type="password" id="voiceKey" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" disabled aria-describedby="voiceKeyHint">
+        <span class="look-hint" id="voiceKeyHint">입력한 키는 이번 음성 생성에만 사용해요.</span>
+      </label>
+      <p id="voiceCharge" class="look-hint"></p>
+    </div>
+    <p id="voiceStatus" class="look-hint" role="status"></p>
+    <div class="actions">
+      <button class="btn" id="voiceCancel" type="button" autofocus>닫기</button>
+      <button class="btn primary" id="voiceApply" type="submit" aria-describedby="voiceCharge" disabled>내레이션 추가</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="followDialog" aria-labelledby="followTitle">
   <form class="form" id="followForm">
@@ -298,7 +426,38 @@ const EN = {
   "1 컷 편집": "1 Cuts",
   "2 자막": "2 Captions",
   "3 완성": "3 Done",
+  "3 MP4 저장": "3 Export MP4",
   // New project form
+  "영상 변경": "Replace video",
+  "제거": "Remove",
+  "원본 영상을 놓아 주세요": "Drop your footage here",
+  "영상 여러 개를 한 번에 선택할 수 있어요.": "Choose one or more videos.",
+  "영상 선택": "Choose videos",
+  "쇼츠 프리셋": "Shorts preset",
+  "프로젝트 이름": "Project name",
+  "영상 파일 이름으로 자동 입력": "Filled from the video file name",
+  "예) 친구랑 발판을 밟았는데 갑자기 하늘로 날아갔어": "My friend and I stepped on a tile and suddenly flew into the sky.",
+  "본문 자막 예시": "Example caption",
+  "세부 설정": "More settings",
+  "AI 연결하기": "Connect AI",
+  "컷 편집 시작": "Start editing",
+  "빠른 편집": "Quick edit",
+  "빠른 편집 시작": "Start quick edit",
+  "빠른 편집에는 한국어 로블록스 프리셋과 Codex 연결이 필요해요.": "Quick edit requires the Korean Roblox preset and a ChatGPT connection through Codex.",
+  "컷과 자막을 한 번에 만들어요. 실패하면 기본 방식으로 전환해 컷부터 확인하며, AI 사용량이 추가될 수 있어요.": "Generate cuts and captions together. If that fails, you'll review the cuts first in standard editing. This may use additional AI credits.",
+  "AI가 컷과 자막을 함께 만드는 중": "Generating cuts and captions together",
+  "기본 방식으로 컷을 다시 고르는 중": "Retrying cut selection in standard editing",
+  "빠른 편집을 완료하지 못해 기본 방식으로 전환했어요. 컷을 확인한 뒤 자막을 만들 수 있어요.": "Quick edit failed. Switched to standard editing so you can review the cuts before generating captions.",
+  "한국어": "Korean",
+  "동영상 파일을 선택해 주세요.": "Choose a video file.",
+  "영어 제목과 본문은 스타일과 관계없이 Montserrat로 표시해요.": "English titles and body captions use Montserrat regardless of style.",
+  "로블록스 전용 규칙 없이 한국어로 편집해요.": "Edit in Korean without Roblox-specific rules.",
+  "장면에 맞춰 한국어 제목과 반응 자막을 구성해요.": "Use Korean titles and reactions suited to the scene.",
+  "게임 소개부터 짧은 한 장면까지 영어로 편집해요.": "Create an English short, from a game intro to a single moment.",
+  "AI 연결": "Connect AI",
+  "AI 연결 ▾": "Connect AI ▾",
+  "편집 단계": "Editing steps",
+  "편집 화면 언어를 바꾸면 선택한 파일과 작성한 내용이 사라져요. 계속할까요?": "Switching the interface language will clear your selected files and draft. Continue?",
   "새 프로젝트": "New project",
   "로그인 없이 샘플 편집해 보기": "Try a sample, no sign-in",
   "원본 영상을 끌어다 놓거나 눌러서 고르세요": "Drop a gameplay recording here or click to choose",
@@ -333,7 +492,7 @@ const EN = {
   "이름을 적어 주세요": "Enter a name.",
   "상황을 한 줄 적어 주세요": "Describe the scene in one line.",
   "편집에 사용할 모델을 먼저 골라 주세요.": "Choose a model for editing first.",
-  "AI를 연결한 뒤 시작을 다시 눌러 주세요.": "Connect an AI model, then choose Start again.",
+  "AI를 연결한 뒤 컷 편집 시작을 다시 눌러 주세요.": "Connect an AI model, then choose Start editing again.",
   "샘플 편집기를 여는 중…": "Opening the sample editor…",
   "업로드 실패": "Upload failed",
   "프로젝트 고르기": "Choose a project",
@@ -415,6 +574,35 @@ const EN = {
   "예: 말랑!": "e.g. Boing!",
   "표시 시간": "Duration",
   "닫기": "Close",
+  "내레이션": "Narration",
+  "내레이션 추가": "Add narration",
+  "다시 생성하면 기존 내레이션을 교체해요.": "Generating again replaces the existing narration.",
+  "영상 끝에 맞지 않는 음성은 제외했어요.": "Voice clips that extend beyond the end of the video were left out.",
+  "내레이션 설정을 확인해 주세요.": "Check your narration settings.",
+  "영상 끝에 맞지 않는 음성은 제외했어요.": "Omitted voice clips that would run past the end of the video.",
+  "내레이션 파일이 없어요.": "Narration file not found.",
+  "읽을 대본": "Script",
+  "목소리": "Voice",
+  "입력한 키는 이번 음성 생성에만 사용해요.": "Your key is used for this narration only.",
+  "대본을 불러오는 중…": "Loading script…",
+  "목소리를 불러오지 못했어요. 다시 열어 주세요.": "Couldn't load the voices. Close and reopen Narration.",
+  "내레이션을 만드는 중": "Generating narration",
+  "내레이션을 추가했어요. 미리보기에서 소리를 확인하고 MP4로 저장해 주세요.": "Narration added. Listen in the preview, then export your MP4.",
+  "내레이션을 만들지 못했어요. API 키와 잔여 사용량, 자막 내용을 확인해 주세요.": "Couldn't generate narration. Check your API key, remaining credits, and captions.",
+  "화면을 다시 열고 현재 편집 내용을 확인해 주세요.": "Reopen the editor and check the current edits.",
+  "이 목소리에 사용할 API 키를 입력해 주세요.": "Enter the API key for this voice provider.",
+  "읽을 본문 자막이 없어요.": "There are no body captions to read aloud.",
+  "영어 게임 소개나 1인칭 이야기 대본이 필요해요.": "An English Game intro or First-person story script is required.",
+  "영어 단어 카드가 바뀌었어요. 자막을 다시 만든 뒤 시도해 주세요.": "The English word cards have changed. Regenerate captions and try again.",
+  "두 번째 오디오 트랙을 비우거나 잠금을 풀어 주세요.": "Clear or unlock the second audio track.",
+  "저장된 편집 내용을 확인할 수 없어요.": "Couldn't read your saved edits.",
+  "자막 트랙의 잠금을 풀고 다시 시도해 주세요.": "Unlock the caption track and try again.",
+  "편집 내용이 바뀌었어요. 내레이션을 다시 열어 주세요.": "Your edits have changed. Reopen Narration.",
+  "목소리를 다시 선택해 주세요.": "Select a voice again.",
+  "음성 서비스의 API 키를 확인해 주세요.": "Check the API key for your voice provider.",
+  "내레이션을 만들지 못했어요. 키와 사용 한도를 확인해 주세요.": "Couldn't generate narration. Check your key and usage limit.",
+  "음성이 영상보다 길어요. 본문 자막이나 대본을 줄여 주세요.": "The narration is longer than the video. Shorten your captions or script.",
+  "내레이션을 저장하지 못했어요. 편집을 확인한 뒤 다시 시도해 주세요.": "Couldn't save narration. Check your edits and try again.",
   "추적해서 추가": "Track and add",
   "장면을 불러오는 중…": "Loading frame…",
   "따라갈 대상에서 윤곽이나 무늬가 뚜렷한 곳을 눌러 주세요.": "Click a spot on the target with a clear edge or pattern.",
@@ -621,6 +809,8 @@ if (LANG === "en") {
 }
 
 function setLang(lang) {
+  if (!cur && (picked.length || $("fname").value || $("fsit").value || selectedPreset()) &&
+      !confirm(en("편집 화면 언어를 바꾸면 선택한 파일과 작성한 내용이 사라져요. 계속할까요?"))) return;
   try { localStorage.setItem("sceneit.lang", lang); } catch {}
   const u = new URL(location.href);
   u.searchParams.delete("lang");
@@ -665,8 +855,10 @@ async function loadList() {
 let detailed = false;
 let sourceURL = "";
 function showForm() {
+  $("voiceDialog").close();
   closeCaptionEditor();
   captionSeek = null;
+  $("quickEdit").checked = false;
   if (cur && !$("fformat").disabled) {
     $("fformat").value = "auto";
     $("fformat").onchange();
@@ -678,20 +870,20 @@ function showForm() {
   $("proj").value = ""; updateChip();
   $("form").hidden = false; $("log").hidden = true; $("composer").hidden = true;
   $("actions").innerHTML = ""; actKey = "";
-  document.querySelectorAll(".step").forEach((e) => (e.className = "step"));
+  markStep(null);
   $("prev").hidden = true; $("prev").removeAttribute("src"); $("prev").load(); $("pill").hidden = true;
   fcReset();
-  $("empty").hidden = false;
-  $("empty").innerHTML = `<div><b>원본 미리보기</b>영상을 선택하면 여기에서 재생할 수 있어요.</div>`;
   showSource();
 }
 
 function openProject(name) {
+  $("voiceDialog").close();
   closeCaptionEditor();
   captionSeek = null;
   fcReset();
   if (sourceURL) { URL.revokeObjectURL(sourceURL); sourceURL = ""; }
   $("prev").pause(); $("prev").hidden = true;
+  $("start").hidden = $("sourceBar").hidden = true;
   cur = name; st = null; detailed = false; $("editbar").hidden = true; updateChip(); drawn = 0; shownRev = -1; actKey = "";
   history.replaceState(null, "", "#" + enc(name));
   $("proj").value = name;
@@ -754,9 +946,18 @@ function msgHtml(m) {
   return `<div class="msg ai"><span data-i18n="exact">${esc(m.text)}</span>${card}</div>`;
 }
 
+function markStep(step) {
+  const current = step === "render" ? 2 : ORDER.indexOf(step);
+  $("exportStep").textContent = step === "done" ? "3 완성" : "3 MP4 저장";
+  document.querySelectorAll(".step").forEach((el, i) => {
+    el.className = "step" + (i === current ? " on" : i < current ? " past" : "");
+    if (i === current) el.setAttribute("aria-current", "step");
+    else el.removeAttribute("aria-current");
+  });
+}
+
 function draw() {
-  const si = ORDER.indexOf(st.stage);
-  document.querySelectorAll(".step").forEach((e, i) => (e.className = "step" + (i === si ? " on" : i < si ? " past" : "")));
+  markStep(st.active_step || st.stage);
 
   const log = $("log");
   const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
@@ -765,7 +966,7 @@ function draw() {
   const fresh = st.chat.length > drawn;
   for (const m of st.chat.slice(drawn)) log.insertAdjacentHTML("beforeend", msgHtml(m));
   drawn = st.chat.length;
-  if (st.busy) log.insertAdjacentHTML("beforeend", `<div class="busy"><div class="spin"></div><span><span>${esc(st.progress)}</span> · <span id="elapsed">${since()}</span></span></div>`);
+  if (st.busy) log.insertAdjacentHTML("beforeend", `<div class="busy" role="status"><div class="spin"></div><span><span>${esc(st.progress)}</span> · <span id="elapsed">${since()}</span></span></div>`);
   if (nearBottom || fresh) log.scrollTop = log.scrollHeight;
 
   const acts = [];
@@ -774,7 +975,8 @@ function draw() {
     if (st.stage === "subs") {
       const lastResult = st.chat.findLast((m) => ["cut", "subs", "done", "render_failed"].includes(m.kind));
       const label = lastResult?.kind === "render_failed" ? "렌더링 다시 시도" : "좋아요, 영상 뽑기 →";
-      acts.push(["back", "← 컷 다시", false], ["follow", "따라가는 반응 자막", false], ["confirm", label, true]);
+      acts.push(["back", "← 컷 다시", false], ["follow", "따라가는 반응 자막", false],
+        ["narration", "내레이션", false], ["confirm", label, true]);
     }
     if (st.stage === "done") acts.push(["back", "← 컷 다시", false]);
   }
@@ -783,6 +985,7 @@ function draw() {
     actKey = key;
     $("actions").innerHTML = acts.map(([act, label, main]) =>
       `<button class="btn${main ? " primary" : ""}" type="button" data-act="${act}">${label}</button>`).join("");
+    $("actions").querySelectorAll("[data-act=narration],[data-act=follow]").forEach(b => b.setAttribute("aria-haspopup", "dialog"));
     if (st.stage === "done" && !st.busy) {
       const link = document.createElement("a");
       link.className = "btn primary"; link.href = `/api/projects/${enc(cur)}/video`;
@@ -1014,7 +1217,7 @@ function fcEnsure() {
 }
 
 async function fcLoad() {
-  const key = fcKey, name = cur, videos = st.videos || [], proxies = st.proxies || [];
+  const key = fcKey, name = cur, videos = st.videos || [], proxies = st.proxies || [], voiceFiles = st.voice_files || [];
   try {
     const fw = fcWin().filmcraft;
     const paths = {};
@@ -1028,6 +1231,10 @@ async function fcLoad() {
       // 원본도 넣어 둬야 '미디어 없음' 없이 열리고, 재생은 붙어 있는 프록시로 한다
       await pull(`/api/projects/${enc(name)}/source/${i}`, videos[i]);
       if (proxies[i]) await pull(`/api/projects/${enc(name)}/proxy/${i}`, proxies[i]);
+    }
+    for (const file of voiceFiles) {
+      if (key !== fcKey) return;
+      await pull(`/api/projects/${enc(name)}/voice-file/${enc(file)}?v=${enc(key)}`, file);
     }
     // 웹 FilmCraft에는 한글 폰트가 없어서 자막이 네모로 나온다. 폰트를 넣은 템플릿을 한 번 적용해 등록한다.
     fcNote("자막 폰트 넣는 중");
@@ -1120,6 +1327,10 @@ async function act(path, body) {
 
 $("actions").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-act]");
+  if (b?.dataset.act === "narration") {
+    if (!unsaved()) openVoice();
+    return;
+  }
   if (b?.dataset.act === "follow") {
     if (!unsaved()) openFollow();
     return;
@@ -1130,6 +1341,102 @@ $("actions").addEventListener("click", (e) => {
     act(b.dataset.act).finally(() => { b.disabled = false; });
   }
 });
+
+let voiceSession = null;
+function voiceStatus(message, bad = false) {
+  $("voiceStatus").textContent = message;
+  $("voiceStatus").classList.toggle("bad", bad);
+}
+function updateVoiceApply() {
+  const key = $("voiceKey");
+  $("voiceApply").disabled = !voiceSession?.options || voiceSession.sending || (!key.disabled && !key.value.trim());
+}
+function chooseVoice() {
+  const options = voiceSession.options;
+  const voice = options.voices.find(v => v.id === $("voiceSelect").value);
+  const key = $("voiceKey");
+  key.value = ""; // 공급자가 바뀌면 이전 키를 전달하지 않는다.
+  $("voiceKeyLabel").hidden = key.disabled = voice.configured;
+  key.required = !key.disabled;
+  $("voiceKeyName").textContent = voice.provider + (LANG === "en" ? " API key" : " API 키");
+  const count = options.requests;
+  $("voiceCharge").textContent = LANG === "en"
+    ? `Only the script above is sent to ${voice.provider}. ${count} voice request${count === 1 ? "" : "s"} may incur charges.`
+    : `${voice.provider}에 위 대본만 보내요. 음성 생성 ${count}회에 요금이 발생할 수 있어요.`;
+  if (st.voice_files?.length) $("voiceCharge").textContent += " " + en("다시 생성하면 기존 내레이션을 교체해요.");
+  voiceStatus("");
+  updateVoiceApply();
+}
+async function openVoice() {
+  if (!cur || st.busy || st.stage !== "subs") return;
+  const session = voiceSession = {url: `/api/projects/${enc(cur)}/narration`, name: cur};
+  $("prev").pause();
+  $("voiceFields").hidden = $("voiceApply").disabled = true;
+  $("voiceSelect").disabled = $("voiceCancel").disabled = false;
+  $("voiceKey").value = "";
+  $("voiceKey").disabled = true;
+  voiceStatus("대본을 불러오는 중…");
+  $("voiceDialog").showModal();
+  try {
+    const options = await api(session.url, {cache:"no-store"});
+    if (session !== voiceSession || !$("voiceDialog").open) return;
+    if (!options.available || !options.voices?.length || !options.version || !options.text) {
+      return voiceStatus(options.reason || "목소리를 불러오지 못했어요. 다시 열어 주세요.");
+    }
+    session.options = options;
+    $("voiceText").textContent = options.text;
+    $("voiceText").lang = options.lang;
+    const select = $("voiceSelect");
+    select.replaceChildren(...options.voices.map(v =>
+      new Option(`${LANG === "en" && v.label === "필재" ? "Piljae" : v.label} · ${v.provider}`, v.id)));
+    if (options.voices.some(v => v.id === options.default_voice)) select.value = options.default_voice;
+    chooseVoice();
+    $("voiceFields").hidden = false;
+  } catch (err) {
+    if (session === voiceSession) voiceStatus(err.message, true);
+  }
+}
+$("voiceSelect").onchange = chooseVoice;
+$("voiceKey").oninput = updateVoiceApply;
+$("voiceKey").onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
+$("voiceCancel").onclick = () => $("voiceDialog").close();
+$("voiceDialog").oncancel = e => { if (voiceSession?.sending) e.preventDefault(); };
+$("voiceDialog").onclose = () => {
+  if ($("voiceDialog").open) return;
+  voiceSession = null;
+  $("voiceKey").value = $("voiceText").textContent = "";
+  $("voiceSelect").replaceChildren();
+};
+$("voiceForm").onsubmit = async e => {
+  e.preventDefault();
+  const session = voiceSession;
+  if (!session?.options || session.sending || $("voiceApply").disabled || cur !== session.name) return;
+  if (st.busy || st.stage !== "subs" || fcDirty || st.preview_version !== session.options.version) {
+    return voiceStatus("편집 내용이 바뀌었어요. 내레이션을 다시 열어 주세요.", true);
+  }
+  const key = $("voiceKey");
+  const body = {voice: $("voiceSelect").value, version: session.options.version};
+  if (!key.disabled) {
+    if (!key.value.trim()) return voiceStatus("이 목소리에 사용할 API 키를 입력해 주세요.", true);
+    body.api_key = key.value.trim();
+    key.value = "";
+  }
+  key.disabled = session.sending = $("voiceApply").disabled = $("voiceSelect").disabled = $("voiceCancel").disabled = true;
+  voiceStatus("내레이션을 만드는 중");
+  try {
+    const result = await api(session.url, {method:"POST", body:JSON.stringify(body)});
+    if (session !== voiceSession || cur !== session.name) return;
+    $("voiceDialog").close();
+    if (result.name === cur && result.chat) { st = result; draw(); }
+    refresh();
+  } catch (err) {
+    if (session !== voiceSession) return;
+    session.sending = $("voiceSelect").disabled = $("voiceCancel").disabled = false;
+    key.disabled = $("voiceKeyLabel").hidden;
+    updateVoiceApply();
+    voiceStatus(err.message, true);
+  }
+};
 
 let followName, frameVersion, frameUrl, targetPoint, frameRequest = 0;
 function resetPick() {
@@ -1238,11 +1545,19 @@ const effortNames = {low:"낮음", medium:"보통", high:"높음", xhigh:"매우
 let defaultChoice = {provider:"", model:"", effort:""};
 let catalog = [], draft, setupTimer, setupId = 0, setupAction, apiKeyReady = false;
 function currentChoice() { return cur ? st || {} : defaultChoice; }
+function updateQuickEdit() {
+  const eligible = !cur && defaultChoice.provider === "codex" && selectedPreset() === "roblox_ko";
+  $("quickOption").hidden = $("quickEdit").disabled = !eligible;
+  if (!eligible) $("quickEdit").checked = false;
+  $("go").textContent = !defaultChoice.provider ? "AI 연결하기" : $("quickEdit").checked ? "빠른 편집 시작" : "컷 편집 시작";
+}
+$("quickEdit").onchange = updateQuickEdit;
 function updateChip() {
   const c = currentChoice();
   const spec = catalog.find(p => p.id === c.provider)?.models?.find(m => m.id === c.model);
   const label = c.model ? spec?.label || c.model : names[c.provider];
-  $("topConnect").textContent = (label || "모델 선택") + (c.effort ? " · " + (effortNames[c.effort] || c.effort) : "") + " ▾";
+  updateQuickEdit();
+  $("topConnect").textContent = (label || "AI 연결") + (c.effort ? " · " + (effortNames[c.effort] || c.effort) : "") + " ▾";
   $("topConnect").title = cur ? "이 프로젝트의 모델 설정" : "새 프로젝트의 기본 모델 설정";
   $("topConnect").disabled = Boolean(cur && (!st || st.busy));
 }
@@ -1423,17 +1738,29 @@ $("sampleBtn").onclick = async () => {
 function showSource() {
   if (sourceURL) URL.revokeObjectURL(sourceURL);
   sourceURL = picked[0] ? URL.createObjectURL(picked[0]) : "";
-  if (sourceURL) { $("prev").src = sourceURL; $("prev").hidden = false; $("empty").hidden = true; }
-  else if (!cur) { $("prev").removeAttribute("src"); $("prev").hidden = true; $("empty").hidden = false; }
+  $("sourceBar").hidden = !sourceURL;
+  $("start").hidden = !!sourceURL;
+  $("empty").hidden = true;
+  $("prev").hidden = !sourceURL;
+  if (sourceURL) $("prev").src = sourceURL;
+  else { $("prev").removeAttribute("src"); $("prev").load(); }
 }
 function pick(list) {
-  picked = list.filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
-  $("files").innerHTML = picked.map((f) => `${esc(f.name)} · ${Math.max(1, Math.round(f.size / 1e6))}MB`).join("<br>");
+  const valid = list.filter(f => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name));
+  if (list.length && !valid.length) return fmsg("동영상 파일을 선택해 주세요.", true);
+  const stem = f => f?.name.replace(/\.[^.]+$/, "") || "";
+  if (!$("fname").value || $("fname").value === stem(picked[0])) $("fname").value = stem(valid[0]);
+  picked = valid;
+  $("files").title = $("files").textContent = picked.map(f => f.name).join(" · ");
+  fmsg("");
   showSource();
-  if (!$("fname").value && picked[0]) $("fname").value = picked[0].name.replace(/\.[^.]+$/, "");
 }
-$("drop").onclick = () => $("file").click();
-$("file").onchange = () => pick([...$("file").files]);
+$("drop").onclick = $("replaceSource").onclick = () => $("file").click();
+$("clearSource").onclick = () => { pick([]); $("drop").focus(); };
+$("file").onchange = () => {
+  if ($("file").files.length) pick([...$("file").files]);
+  $("file").value = "";
+};
 $("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("over"); };
 $("drop").ondragleave = () => $("drop").classList.remove("over");
 $("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); pick([...e.dataTransfer.files]); };
@@ -1461,6 +1788,8 @@ function put(name, file, onp) {
 
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if ($("go").disabled) return;
+  if (!defaultChoice.provider) return openConnection();
   const name = $("fname").value.trim();
   const situation = $("fsit").value.trim();
   if (!picked.length) return fmsg("원본 영상을 골라 주세요", true);
@@ -1469,23 +1798,22 @@ $("form").addEventListener("submit", async (e) => {
   $("go").disabled = true;
   try {
     const {provider, model, effort, vendor} = defaultChoice;
-    if (!provider) { fmsg("편집에 사용할 모델을 먼저 골라 주세요."); return openConnection(); }
+    const files = [...picked];
+    const project = {
+      name, situation, provider, model, effort, vendor, files: files.map(f => f.name),
+      preset: selectedPreset(), cut: $("fcut").value, layout: $("flayout").value, length: $("flen").value.trim(),
+      look: $("flook").value, editing_format: $("fformat").disabled ? "auto" : $("fformat").value,
+      quick_edit: !$("quickEdit").disabled && $("quickEdit").checked,
+    };
     if (!(await api(statusPath(defaultChoice))).ready) {
-      fmsg("AI를 연결한 뒤 시작을 다시 눌러 주세요.", true);
+      fmsg("AI를 연결한 뒤 컷 편집 시작을 다시 눌러 주세요.", true);
       return openConnection();
     }
-    for (let i = 0; i < picked.length; i++) {
-      await put(name, picked[i], (p) => fmsg(`올리는 중 ${i + 1}/${picked.length} · ${Math.round(p * 100)}%`));
+    for (let i = 0; i < files.length; i++) {
+      await put(name, files[i], (p) => fmsg(`올리는 중 ${i + 1}/${files.length} · ${Math.round(p * 100)}%`));
     }
     fmsg("시작하는 중");
-    await api("/api/projects", {
-      method: "POST",
-      body: JSON.stringify({
-        name, situation, provider, model, effort, vendor, files: picked.map((f) => f.name),
-        preset: $("fpreset").value, cut: $("fcut").value, layout: $("flayout").value, length: $("flen").value.trim(),
-        look: $("flook").value, editing_format: $("fformat").disabled ? "auto" : $("fformat").value,
-      }),
-    });
+    await api("/api/projects", { method: "POST", body: JSON.stringify(project) });
     picked = []; $("files").innerHTML = ""; $("fname").value = ""; $("fsit").value = ""; fmsg("");
     await loadList();
     openProject(name);
@@ -1496,14 +1824,31 @@ $("form").addEventListener("submit", async (e) => {
   }
 });
 
-function updateLookHint() {
-  $("lookHint").textContent = $("flook").selectedOptions[0]?.dataset.description || "";
+function selectedPreset() {
+  return $("form").elements.namedItem("preset")?.value || "";
 }
+
+function updateLookHint() {
+  const english = selectedPreset() === "roblox_en";
+  const style = $("flook").value;
+  const image = english ? "en" : style === "auto" ? "cute" : style;
+  $("styleImage").hidden = !["basic", "cute", "punch", "clean", "en"].includes(image);
+  if (!$("styleImage").hidden) $("styleImage").src = "/examples/" + image + ".jpg";
+  $("lookHint").textContent = english
+    ? "영어 제목과 본문은 스타일과 관계없이 Montserrat로 표시해요."
+    : $("flook").selectedOptions[0]?.dataset.description || "";
+}
+function updateSummary() {
+  const length = $("flen").value.trim();
+  $("settingsSummary").textContent = length ? length + (LANG === "en" ? " s" : "초") : "";
+}
+$("flen").addEventListener("input", updateSummary);
 $("flook").addEventListener("change", updateLookHint);
 
 let formatDefaultLength = "";
 function presetOptions() {
-  const p = PRESETS.find((x) => x.name === $("fpreset").value);
+  updateQuickEdit();
+  const p = PRESETS.find((x) => x.name === selectedPreset());
   if (!p) return;
   const formats = Object.entries(p.formats || {});
   $("formatOption").hidden = $("fformat").disabled = !formats.length;
@@ -1513,13 +1858,21 @@ function presetOptions() {
     p.frame === "black" ? "가운데 + 검은 여백" : "가운데 + 흐린 배경";
   if (p.cut) $("fcut").value = p.cut;
   formatDefaultLength = $("flen").value = p.length || "15~30";
+  $("presetHint").textContent = ({
+    "": "로블록스 전용 규칙 없이 한국어로 편집해요.",
+    roblox_ko: "장면에 맞춰 한국어 제목과 반응 자막을 구성해요.",
+    roblox_en: "게임 소개부터 짧은 한 장면까지 영어로 편집해요.",
+  })[p.name] || p.label;
+  updateLookHint();
+  updateSummary();
 }
 
 $("fformat").onchange = () => {
-  const p = PRESETS.find((x) => x.name === $("fpreset").value);
+  const p = PRESETS.find((x) => x.name === selectedPreset());
   const nextLength = p.formats?.[$("fformat").value]?.length || p.length;
   if (!$("flen").value.trim() || $("flen").value === formatDefaultLength) $("flen").value = nextLength;
   formatDefaultLength = nextLength;
+  updateSummary();
 };
 
 async function loadPresets() {
@@ -1527,13 +1880,26 @@ async function loadPresets() {
     const j = await api("/api/presets");
     PRESETS = j.presets; CUT = j.cuts;
     $("fcut").innerHTML = Object.entries(CUT).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
-    $("fpreset").innerHTML = PRESETS.map((p) => `<option value="${esc(p.name)}">${esc(p.name ? p.name + " — " + p.label : p.label)}</option>`).join("");
+    const labels = {"": "기본", roblox_ko: "한국어", roblox_en: "English"};
+    const order = Object.keys(labels);
+    const rank = p => order.includes(p.name) ? order.indexOf(p.name) : order.length;
+    $("presetChoices").replaceChildren(...[...PRESETS].sort((a, b) => rank(a) - rank(b)).map(p => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "preset";
+      input.value = p.name;
+      input.checked = p.name === "";
+      const caption = document.createElement("span");
+      caption.textContent = labels[p.name] || p.name;
+      label.append(input, caption);
+      return label;
+    }));
     $("flook").innerHTML = (j.looks || []).map((l) => `<option value="${esc(l.name)}" data-description="${esc(l.description)}">${esc(l.label)}</option>`).join("");
     presetOptions();
-    updateLookHint();
   } catch (e) { console.error(e); }
 }
-$("fpreset").onchange = presetOptions;
+$("presetChoices").onchange = presetOptions;
 loadPresets();
 
 $("proj").onchange = () => {

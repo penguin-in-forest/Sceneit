@@ -6,7 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
-from . import ai, fc, looks, presets, sound, timeline
+from . import ai, fc, looks, presets, single_pass, sound, timeline
 from .sheets import describe, project_sheets, source_sheets
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,7 +49,11 @@ def load(name):
 def save(cfg):
     d = wdir(cfg)
     d.mkdir(parents=True, exist_ok=True)
-    (d / "project.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    # 상태 조회가 저장과 겹쳐도 완전한 설정 파일만 읽게 한다.
+    with TemporaryDirectory(prefix=".save-", dir=d) as folder:
+        draft = Path(folder) / "project.json"
+        draft.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+        draft.replace(d / draft.name)
 
 
 def read_json(cfg, name):
@@ -174,6 +178,60 @@ def now(cfg, name):
     return f"```json\n{json.dumps(data, ensure_ascii=False, indent=1)}\n```" if data else "(아직 없음)"
 
 
+def plan_prompt(cfg, d):
+    idx = json.loads((d / "index.json").read_text())
+    copy_texts(cfg, d)
+    look_rule = looks.prompt_rule() if cfg.get("look_auto") else ""
+    sound_rule = sound.PLAN_RULE if (d / "sound.txt").exists() else ""
+    return fill("plan.txt", situation=cfg["situation"], sheets=describe(idx), length=cfg["length"],
+                cut_rule=CUT_RULES[cfg["cut"]], look_rule=look_rule, sound_rule=sound_rule)
+
+
+def quick_supported(cfg):
+    model = cfg.get("model")
+    return (cfg.get("preset") == "roblox_ko" and cfg.get("lang", "ko") == "ko"
+            and isinstance(model, str) and model.startswith("codex:") and cfg.get("connection_selected", True) is True)
+
+
+def cmd_quick(cfg):
+    """새 프로젝트에서 딱 한 번 요청한다. 실패하면 호출자가 기존 단계별 편집을 진행한다."""
+    w = wdir(cfg)
+    if not quick_supported(cfg):
+        raise RuntimeError("빠른 편집에는 한국어 로블록스 프리셋과 Codex 연결이 필요해요.")
+    if any((w / filename).exists() for filename in ("edit.fcproj", "plan.json", "subs.json", "caption.txt", "final.mp4")):
+        raise RuntimeError("기존 편집을 보호하려면 새 프로젝트에서 시작하세요.")
+
+    d = w / "plan"
+    sounds = sounds_of(cfg)
+    rules = cfg["checks"]["subs"]
+    prompt = plan_prompt(cfg, d) + "\n" + fill(
+        "edit_ko.txt", shape=caption_shape(cfg), coverage=f"{rules['min_coverage'] * 100:g}", gap=f"{rules['max_gap']:g}")
+    if sounds:
+        # 빠른 편집에는 완성본 시트가 없으므로 원본의 소리 시각을 전달한다.
+        prompt += "\n자막을 쓸 때도 원본에서 들린 말을 반영하고, 선택한 구간에 맞게 시각을 옮기세요."
+        prompt += "\n[sound.txt]\n" + sound.describe_sources(sounds)
+    (d / "prompt.txt").write_text(prompt, encoding="utf-8")
+    durations = [fc.probe(v)["duration"] for v in cfg["videos"]]
+    data, meta = ai.ask(prompt, d, cfg["model"], effort=cfg.get("effort") or None, output_schema=single_pass.schema())
+    plan, subs = single_pass.validate(data, cfg, durations, presets.load_scenes(w), sounds)
+    meta["attempts"] = 1
+    updated = {**cfg, "look": plan["look"], "cost": dict(cfg["cost"]), "session": dict(cfg.get("session", {}))}
+    record(updated, "edit", meta)
+
+    # 검사와 파일 준비가 모두 끝나야 다음 단계가 컷과 자막을 읽을 수 있다.
+    with TemporaryDirectory(prefix=".quick-", dir=w) as folder:
+        temp = Path(folder)
+        for filename, content in (("plan.json", plan), ("subs.json", subs), ("project.json", updated)):
+            (temp / filename).write_text(json.dumps(content, ensure_ascii=False, indent=1), encoding="utf-8")
+        if subs["caption"].strip():
+            (temp / "caption.txt").write_text(subs["caption"].strip() + "\n", encoding="utf-8")
+        for filename in ("plan.json", "subs.json", "caption.txt", "project.json"):
+            if (temp / filename).exists():
+                (temp / filename).replace(w / filename)
+    cfg.update(updated)
+    return plan, subs
+
+
 def cmd_plan(cfg, feedback=None):
     from . import demo
     if demo.needs_connection(cfg):
@@ -183,11 +241,7 @@ def cmd_plan(cfg, feedback=None):
     if sess:
         prompt = revise(feedback, now(cfg, "plan.json"))
     else:
-        idx = json.loads((d / "index.json").read_text())
-        copy_texts(cfg, d)
-        look_rule = looks.prompt_rule() if cfg.get("look_auto") else ""
-        sound_rule = sound.PLAN_RULE if (d / "sound.txt").exists() else ""
-        prompt = fill("plan.txt", situation=cfg["situation"], sheets=describe(idx), length=cfg["length"], cut_rule=CUT_RULES[cfg["cut"]], look_rule=look_rule, sound_rule=sound_rule)
+        prompt = plan_prompt(cfg, d)
         if feedback:
             prompt += "\n\n" + revise(feedback, now(cfg, "plan.json"))
     selected = cfg.get("editing_format")

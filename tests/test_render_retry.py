@@ -8,6 +8,20 @@ from sceneit_fc import app, run
 
 
 class RenderRetryTest(unittest.TestCase):
+    def test_progress_distinguishes_running_work_from_saved_stage(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "WORK", Path(tmp)), \
+                mock.patch.object(app.threading, "Thread"), mock.patch.dict(app.JOBS, {}, clear=True):
+            for fn, saved, active in [(app.job_cut, "cut", "cut"), (app.job_subs, "cut", "subs"),
+                                      (app.job_render, "subs", "render"), (app.job_proxy, "subs", None)]:
+                with self.subTest(fn=fn.__name__):
+                    name = fn.__name__
+                    run.save({"name": name, "stage": saved, "videos": []})
+                    app.start(name, fn)
+                    state = app.state(name)
+                    self.assertTrue(state["busy"])
+                    self.assertEqual(state["stage"], saved)
+                    self.assertEqual(state["active_step"], active)
+
     def test_confirm_retries_render_without_rebuilding_the_project(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "WORK", Path(tmp)):
             cfg = {"name": "retry", "stage": "subs", "videos": []}
@@ -34,6 +48,7 @@ class RenderRetryTest(unittest.TestCase):
                     mock.patch.object(app.traceback, "print_exc"):
                 failed = app.confirm("retry")
                 self.assertEqual(failed["stage"], "subs")
+                self.assertIsNone(failed["active_step"])
                 self.assertEqual(failed["chat"][-1]["kind"], "render_failed")
                 self.assertEqual(final.read_bytes(), b"previous complete export")
                 self.assertEqual(list(project.parent.glob(".render-*")), [])

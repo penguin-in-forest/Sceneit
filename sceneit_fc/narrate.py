@@ -18,6 +18,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from .ai import urlopen  # 인증 헤더를 다른 주소로 전달하는 리디렉션을 막는다.
+
 API = "https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128"
 VOICES = {"adam": "pNInz6obpgDQGcFmaJgB", "liam": "TX3LPaxmHKxFdv7VOQHJ", "brian": "nPczCjzI2devNBz1zQrb", "jessica": "cgSgspJ2msm6clMCkdW9", "laura": "FGY2WhTYpPnrIDTdsKH5"}
 MODEL = "eleven_multilingual_v2"
@@ -29,19 +31,19 @@ def _ssl_context():
     return ssl.create_default_context(cafile=ca if os.path.exists(ca) else None)
 
 
-def synth(text, out, voice="adam", speed=1.0):
+def synth(text, out, voice="adam", speed=1.0, *, api_key=None):
     """text를 읽은 mp3를 out에 쓰고 [(시작, 끝, 단어)]를 돌려준다."""
-    key = os.environ.get("ELEVENLABS_API_KEY")
+    key = api_key or os.environ.get("ELEVENLABS_API_KEY")
     if not key:
         raise RuntimeError("ELEVENLABS_API_KEY가 없어요")
     body = {"text": text, "model_id": MODEL, "voice_settings": {"stability": 0.45, "similarity_boost": 0.8, "style": 0.35, "speed": max(0.7, min(1.2, speed))}}
     req = urllib.request.Request(API.format(voice=VOICES.get(voice, voice)), method="POST", data=json.dumps(body).encode(),
                                  headers={"xi-api-key": key, "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=180, context=_ssl_context()) as r:
+        with urlopen(req, timeout=180, context=_ssl_context()) as r:
             data = json.load(r)
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"일레븐랩스 {e.code}: {e.read()[:300]!r}")
+        raise RuntimeError(f"일레븐랩스 {e.code}") from None
     Path(out).write_bytes(base64.b64decode(data["audio_base64"]))
     al = data.get("normalized_alignment") or data["alignment"]
     words, cur, t0, t1 = [], "", None, None
@@ -124,23 +126,24 @@ def trim_silence(path, floor=-45.0, keep=0.03):
     return len(x) / params.framerate
 
 
-def synth_ko(text, out, voice="필재", emotion="toneup"):
+def synth_ko(text, out, voice="필재", emotion="toneup", *, api_key=None):
     """text를 타입캐스트 목소리로 읽은 WAV를 out에 쓰고 길이(초)를 돌려준다. 무료 요금제는 동시 요청이 막히니 하나씩 부른다."""
-    key = os.environ.get("TYPECAST_API_KEY")
+    key = api_key or os.environ.get("TYPECAST_API_KEY")
     if not key:
         raise RuntimeError("TYPECAST_API_KEY가 없어요")
     body = {"voice_id": KO_VOICES.get(voice, voice), "text": text, "model": KO_MODEL, "language": "kor",
             "prompt": {"emotion_type": "preset", "emotion_preset": emotion, "emotion_intensity": 1.0},
             "output": {"volume": 100, "audio_pitch": 0, "audio_tempo": 1.0, "audio_format": "wav"}}
     req = urllib.request.Request(TYPECAST, method="POST", data=json.dumps(body).encode(), headers={"X-API-KEY": key, "Content-Type": "application/json"})
-    for wait in (*KO_WAITS, None):  # 무료 요금제는 분당 요청 수가 적어 몇 줄 만에 429가 난다. 기다렸다가 다시 부른다.
+    # 웹은 사용자가 확인한 횟수만 호출한다. CLI는 기존 429 대기 정책을 유지한다.
+    for wait in ((None,) if api_key else (*KO_WAITS, None)):
         try:
-            with urllib.request.urlopen(req, timeout=180, context=_ssl_context()) as r:
+            with urlopen(req, timeout=180, context=_ssl_context()) as r:
                 Path(out).write_bytes(r.read())
             break
         except urllib.error.HTTPError as e:
             if e.code != 429 or wait is None:
-                raise RuntimeError(f"타입캐스트 {e.code}: {e.read()[:300]!r}")
+                raise RuntimeError(f"타입캐스트 {e.code}") from None
             time.sleep(float(e.headers.get("Retry-After") or wait))
     return trim_silence(out)
 
@@ -161,11 +164,11 @@ def lay_out(lines, lengths, duration, gap=0.2):
     return placed
 
 
-def synth_line(text, stem, voice):
+def synth_line(text, stem, voice, *, api_key=None):
     """자막 한 줄을 읽힌 파일과 길이(초). voice가 타입캐스트 목소리면 타입캐스트(WAV), 아니면 일레븐랩스(MP3)."""
     if voice in KO_VOICES:
         out = Path(f"{stem}.wav")
-        return out, synth_ko(text, out, voice)
+        return out, synth_ko(text, out, voice, api_key=api_key)
     out = Path(f"{stem}.mp3")
-    words = synth(text, out, voice)
+    words = synth(text, out, voice, api_key=api_key)
     return out, (words[-1][1] if words else 0.0)

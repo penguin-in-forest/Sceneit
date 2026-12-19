@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Tests](https://github.com/penguin-in-forest/Sceneit/actions/workflows/tests.yml/badge.svg)](https://github.com/penguin-in-forest/Sceneit/actions/workflows/tests.yml)
 
-[**Download for Mac**](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.4/Sceneit-macos-arm64.zip) · [User guide (PDF, Korean)](docs/Sceneit-Guide-KO.pdf) · [한국어](README.ko.md) · [Instagram](https://www.instagram.com/sceneit.shorts/) · [Benchmark](docs/benchmark.md)
+[**Download for Mac**](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.5/Sceneit-macos-arm64.zip) · [User guide (PDF, Korean)](docs/Sceneit-Guide-KO.pdf) · [한국어](README.ko.md) · [Instagram](https://www.instagram.com/sceneit.shorts/) · [Benchmark](docs/benchmark.md)
 
 <a href="https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.2/Sceneit-Chihuahua-KO-EN.mp4">
   <img src="docs/demo/chihuahua-moment.jpg" width="560" alt="The same Roblox clip edited by Sceneit with the Korean and English presets, side by side">
@@ -30,8 +30,8 @@ Sceneit is an open-source AI editor for Roblox shorts. Drop in a gameplay record
 
 - **One-line prompt → finished short.** AI chooses the moments, the cut rhythm, the caption font set, and the copy.
 - **Presets built from real data.** `roblox_en` reflects 119 reels from 10 high-view English accounts; `roblox_ko` reflects 369 reels from 26 Korean accounts. The Korean preset selects a format automatically. The English preset also offers five manual choices.
-- **Self-checking output.** Every draft is checked against the preset's rules (length, cut rhythm, caption coverage, tone). If it fails, the model gets the list of problems and one more try, and Sceneit keeps the better result.
-- **Sound-aware cuts.** Cut boundaries snap away from the middle of speech and sound effects, so clips never end mid-word.
+- **Quick edit.** With the Korean preset and ChatGPT via Codex, you can request cuts and captions together. Sceneit checks the draft and switches to the usual cut review if the quick edit fails.
+- **Sound-aware cuts.** Sceneit uses audio cues to avoid cutting through speech or sound effects.
 - **Reaction captions & narration.** `roblox_ko` keeps a fixed title and adds a few short reactions timed to the moment; `roblox_en` can voice a game intro with word-by-word captions.
 - **Human in the loop.** Review cuts before captions, drag captions in the preview, add reaction captions that follow a point on screen, and re-render without losing manual edits.
 - **Bring your own model.** Works with Claude Code, Codex (ChatGPT), or an API key. A no-login sample project lets you try the editor with no account at all.
@@ -76,7 +76,7 @@ Korean reaction captions appear exactly when something happens: flipping inside 
 
 ## Download for Mac
 
-[**Download Sceneit for Mac (.zip)**](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.4/Sceneit-macos-arm64.zip): Apple Silicon, macOS 14 or later.
+[**Download Sceneit for Mac (.zip)**](https://github.com/penguin-in-forest/Sceneit/releases/download/v0.1.0-macos.5/Sceneit-macos-arm64.zip): Apple Silicon, macOS 14 or later.
 
 Unzip and double-click `Sceneit.app` to open the browser editor. The editor follows your browser language (English or Korean); switch any time with the language button in the top bar.
 
@@ -88,7 +88,7 @@ Unzip and double-click `Sceneit.app` to open the browser editor. The editor foll
 
 ### 1. Connect a model
 
-Open **Choose model** in the top bar and choose a connection.
+Open **Connect AI** in the top bar and choose a connection.
 
 | Connection | Setup |
 | --- | --- |
@@ -101,16 +101,21 @@ You can start CLI installation and sign-in from the connection menu. For API key
 ### 2. Make a short
 
 1. Choose **New project**, add a gameplay recording, and describe the scene in one line, e.g. *“A Chihuahua tests three squishy floors in a Roblox obby.”*
-2. Under **Editing options**, choose `roblox_en` for English captions or `roblox_ko` for Korean. Korean uses automatic format selection. For English, keep Auto or choose Game intro, One moment, Steps / comparison / list, Creator message, or First-person story.
-3. Choose **Start** to generate cuts. Review the timeline, then choose **Looks good, add captions**. Use **Caption position** to drag captions in the preview and **Save edits** to keep manual timeline edits.
+2. Under **Shorts preset**, choose **English** or **한국어**. Preview the caption style before you start. Korean uses automatic format selection. For English, keep Auto or choose Game intro, One moment, Steps / comparison / list, Creator message, or First-person story.
+3. Choose **Start editing** to generate cuts. Review the timeline, then choose **Looks good, add captions**. Use **Caption position** to drag captions in the preview and **Save edits** to keep manual timeline edits.
 4. Render and download the MP4. If rendering fails, **Retry render** tries again with the saved cuts and captions.
 
 During caption editing, **Tracking reaction caption** adds a short reaction caption that follows a point in the video.
 
+### Optional tools
+
+- **Quick edit** is off by default. In a new project, connect ChatGPT via Codex, select the Korean preset and turn on **Quick edit**. Review both tracks at the captions step. If the combined request, timing checks or timeline build fail, Sceneit switches to standard editing. Review the cuts before requesting captions. Fallback may use additional AI credits.
+- **Narration** is available after you save your edits at the captions step. Review the text, voice and estimated request count, then select **Add narration**. English Game intro and First-person story use a script and word cards. Korean reads body captions, skipping titles and reactions. The selected provider (ElevenLabs, or Typecast for Korean) receives the text and may charge for synthesis. Keys entered in this dialog are used only for that job.
+
 <details>
 <summary>Privacy, cost, and where files are stored</summary>
 
-AI edits send extracted frames and your prompt to the provider you selected. Requests may count toward your plan's usage or incur API charges. Regenerating captions keeps manual cuts; regenerating cuts rebuilds the timeline. The Mac app stores projects under `~/Library/Application Support/Sceneit/work`.
+AI edits send extracted frames and your prompt to the provider you selected. If a speech-to-text key is configured, audio may also be sent to the transcription service. Requests may count toward your plan's usage or incur API charges. Regenerating captions keeps manual cuts; regenerating cuts rebuilds the timeline. The Mac app stores projects under `~/Library/Application Support/Sceneit/work`.
 
 </details>
 
